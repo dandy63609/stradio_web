@@ -80,26 +80,46 @@ export default function AudioVibePlayer() {
   );
 }
 
+function AudioStateIcon({ isPlaying, size }) {
+  return (
+    <span
+      className="relative inline-flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <Volume2
+        size={size}
+        aria-hidden="true"
+        className={`absolute inset-0 text-[#BA617B] transition-[transform,opacity] duration-150 ease-out ${
+          isPlaying ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
+        }`}
+      />
+      <VolumeX
+        size={size}
+        aria-hidden="true"
+        className={`absolute inset-0 text-[#8652A4] transition-[transform,opacity] duration-150 ease-out ${
+          isPlaying ? 'opacity-0 scale-75' : 'opacity-100 scale-100'
+        }`}
+      />
+    </span>
+  );
+}
+
 function DesktopAudioButton({ isPlaying, onToggle }) {
   return (
     <button
       type="button"
       onClick={onToggle}
-      className="group flex items-center gap-2 h-[30px] sm:h-[36px] px-3 sm:px-4 rounded-full cursor-pointer transition-all duration-300 backdrop-blur-md shadow-md border border-[#BCBDB4]/50 select-none active:scale-95 bg-[#F5F5F7]/90 text-[#15151F] hover:bg-white"
+      className="group flex items-center gap-2 h-[30px] sm:h-[36px] px-3 sm:px-4 rounded-full cursor-pointer transition-[transform,background-color] duration-150 ease-out backdrop-blur-md shadow-md border border-[#BCBDB4]/50 select-none active:scale-[0.97] bg-[#F5F5F7]/90 text-[#15151F] hover:bg-white"
     >
       <span
-        className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full transition-transform duration-300 ${
+        className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full transition-[transform,background-color] duration-150 ease-out ${
           isPlaying ? 'bg-[#BA617B] scale-110' : 'bg-[#BCBDB4]'
         }`}
       />
       <span className="font-sans font-semibold text-[10px] sm:text-[11px] tracking-[0.02em] leading-none text-[#15151F]">
         {isPlaying ? 'STRADIO Vibe · 165 BPM' : 'Tap for Vibe · 165 BPM'}
       </span>
-      {isPlaying ? (
-        <Volume2 size={12} className="text-[#BA617B]" />
-      ) : (
-        <VolumeX size={12} className="text-[#8652A4]" />
-      )}
+      <AudioStateIcon isPlaying={isPlaying} size={12} />
     </button>
   );
 }
@@ -110,18 +130,14 @@ function MobileAudioButton({ isPlaying, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-label={isPlaying ? 'Mute music' : 'Play music'}
-      className="flex items-center gap-1.5 h-[30px] px-2.5 rounded-full cursor-pointer transition-all duration-300 backdrop-blur-md shadow-lg border border-[#BCBDB4]/60 active:scale-95 bg-[#F5F5F7]/95 text-[#15151F]"
+      className="flex items-center gap-1.5 h-[30px] px-2.5 rounded-full cursor-pointer transition-transform duration-150 ease-out backdrop-blur-md shadow-lg border border-[#BCBDB4]/60 active:scale-[0.97] bg-[#F5F5F7]/95 text-[#15151F]"
     >
       <span
-        className={`w-1.5 h-1.5 rounded-full transition-transform ${
-          isPlaying ? 'bg-[#BA617B] animate-pulse scale-110' : 'bg-[#BCBDB4]'
+        className={`w-1.5 h-1.5 rounded-full transition-[transform,background-color] duration-150 ease-out ${
+          isPlaying ? 'bg-[#BA617B] scale-110' : 'bg-[#BCBDB4]'
         }`}
       />
-      {isPlaying ? (
-        <Volume2 size={13} className="text-[#BA617B]" />
-      ) : (
-        <VolumeX size={13} className="text-[#8652A4]" />
-      )}
+      <AudioStateIcon isPlaying={isPlaying} size={13} />
       <span className="font-sans font-semibold text-[9px] tracking-wide text-[#15151F]">
         {isPlaying ? '165 BPM' : 'VIBE'}
       </span>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 
 const TOTAL_FRAMES = 48;
 
@@ -9,7 +9,7 @@ export const MOBILE_RUNNER_CONFIG = {
   FIRST_FRAME_SIZE: 1.6, // Size at 0% scroll
   FIRST_FRAME_Y: 0,      // Pixels from top at 0% scroll
   LAST_FRAME_SIZE: 1.3,  // Runner size at end (100% scroll / SETTLED)
-  LAST_FRAME_X: -20,     // Horizontal offset (negative moves left, positive moves right)
+  LAST_FRAME_X: -55,     // Horizontal offset (negative moves left, positive moves right)
   LAST_FRAME_Y: -1,      // Vertical offset (negative moves up, positive moves down)
   HEIGHT_RATIO: 0.65,    // Canvas height fraction
   MAX_HEIGHT: null,
@@ -69,25 +69,37 @@ if (typeof window !== "undefined") {
 
 /**
  * High-performance 120fps HTML5 Canvas Runner Frame Scrubber.
- * Preloads 48 WebP frames into memory and paints via requestAnimationFrame
- * without triggering React re-renders during scroll.
+ * Preloads 48 WebP frames into memory and paints on-demand via an imperative
+ * draw(frameP, easeVal) handle without running idle requestAnimationFrame loops
+ * or triggering React re-renders during scroll.
  */
-export default function RunnerCanvasScrubber({
-  progressRef,
-  runnerEaseRef,
-  className = "",
-  layoutMode = "desktop", // 'desktop' | 'mobile'
-  style = {},
-}) {
+const RunnerCanvasScrubber = forwardRef(function RunnerCanvasScrubber(
+  {
+    initialProgress = 0,
+    initialEase = 0,
+    className = "",
+    layoutMode = "desktop", // 'desktop' | 'mobile'
+    style = {},
+  },
+  ref
+) {
   const canvasRef = useRef(null);
+  const sizeRef = useRef({ width: 0, height: 0, dpr: 1 });
+  const latestStateRef = useRef({
+    frameP: initialProgress,
+    easeVal: initialEase,
+  });
   const lastDrawnFrameRef = useRef(-1);
   const lastEaseRef = useRef(-1);
+  const pendingRafRef = useRef(null);
+  const isCancelledRef = useRef(false);
+  const drawFrameRef = useRef(null);
 
   useEffect(() => {
-    let isCancelled = false;
+    isCancelledRef.current = false;
     preloadGlobalImages();
 
-    // Reset frame tracking on every render/hot-reload so any number changes update immediately
+    // Reset frame tracking on mount/layoutMode change so repaint always runs
     lastDrawnFrameRef.current = -1;
     lastEaseRef.current = -1;
 
@@ -100,27 +112,31 @@ export default function RunnerCanvasScrubber({
       const img = globalImageCache[frameIndex - 1];
       if (!img || !img.complete) {
         if (img) {
-          img.onload = () => {
-            if (!isCancelled) {
-              drawFrame(frameIndex, easeVal);
+          const handleLoad = () => {
+            if (isCancelledRef.current) return;
+            const { frameP: latestP, easeVal: latestEase } =
+              latestStateRef.current;
+            const clamped = Math.max(0, Math.min(1, latestP));
+            const latestFrame = 1 + Math.round(clamped * (TOTAL_FRAMES - 1));
+            if (latestFrame === frameIndex) {
+              drawFrameRef.current?.(latestFrame, latestEase);
             }
           };
+          img.addEventListener("load", handleLoad, { once: true });
         }
         return;
       }
 
-      const rect = canvas.getBoundingClientRect();
-      const cw = rect.width;
-      const ch = rect.height;
+      if (img.naturalWidth <= 0 || img.naturalHeight <= 0) return;
+
+      const { width: cw, height: ch, dpr } = sizeRef.current;
       if (cw <= 0 || ch <= 0) return;
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (
-        canvas.width !== Math.round(cw * dpr) ||
-        canvas.height !== Math.round(ch * dpr)
-      ) {
-        canvas.width = Math.round(cw * dpr);
-        canvas.height = Math.round(ch * dpr);
+      const targetW = Math.round(cw * dpr);
+      const targetH = Math.round(ch * dpr);
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
       }
 
       ctx.save();
@@ -144,73 +160,86 @@ export default function RunnerCanvasScrubber({
       lastEaseRef.current = easeVal;
     }
 
-    // Set canvas internal resolution based on devicePixelRatio
-    const handleResize = () => {
+    drawFrameRef.current = drawFrame;
+
+    const paintLatest = () => {
+      const { frameP, easeVal } = latestStateRef.current;
+      const clamped = Math.max(0, Math.min(1, frameP));
+      const targetFrame = 1 + Math.round(clamped * (TOTAL_FRAMES - 1));
+      drawFrame(targetFrame, easeVal);
+    };
+
+    const updateSize = () => {
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sizeRef.current = { width: rect.width, height: rect.height, dpr };
       if (rect.width > 0 && rect.height > 0) {
         canvas.width = Math.round(rect.width * dpr);
         canvas.height = Math.round(rect.height * dpr);
-        const currentP =
-          progressRef && progressRef.current !== undefined
-            ? progressRef.current
-            : 0;
-        const currentFrame =
-          1 + Math.round(Math.max(0, Math.min(1, currentP)) * (TOTAL_FRAMES - 1));
-        const currentEase =
-          runnerEaseRef && runnerEaseRef.current !== undefined
-            ? runnerEaseRef.current
-            : 0;
-        drawFrame(currentFrame, currentEase);
+        lastDrawnFrameRef.current = -1;
+        lastEaseRef.current = -1;
+        paintLatest();
       }
     };
 
-    window.addEventListener("resize", handleResize);
-    handleResize();
+    const canvasEl = canvasRef.current;
+    let resizeObserver = null;
+    if (canvasEl && typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(updateSize);
+      resizeObserver.observe(canvasEl);
+    }
 
-    // Force immediate initial paint of the current frame on mount or code change
-    const initP =
-      progressRef && progressRef.current !== undefined
-        ? progressRef.current
-        : 0;
-    const initFrame =
-      1 + Math.round(Math.max(0, Math.min(1, initP)) * (TOTAL_FRAMES - 1));
-    const initEase =
-      runnerEaseRef && runnerEaseRef.current !== undefined
-        ? runnerEaseRef.current
-        : 0;
-    drawFrame(initFrame, initEase);
-
-    let rafId;
-    const tick = () => {
-      if (progressRef && progressRef.current !== undefined) {
-        const p = Math.max(0, Math.min(1, progressRef.current));
-        const targetFrame = 1 + Math.round(p * (TOTAL_FRAMES - 1));
-        const easeVal =
-          runnerEaseRef && runnerEaseRef.current !== undefined
-            ? runnerEaseRef.current
-            : 0;
-
-        if (
-          targetFrame !== lastDrawnFrameRef.current ||
-          Math.abs(easeVal - lastEaseRef.current) > 0.001
-        ) {
-          drawFrame(targetFrame, easeVal);
-        }
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
+    window.addEventListener("resize", updateSize);
+    updateSize();
 
     return () => {
-      isCancelled = true;
-      window.removeEventListener("resize", handleResize);
-      if (rafId) cancelAnimationFrame(rafId);
+      isCancelledRef.current = true;
+      if (resizeObserver) resizeObserver.disconnect();
+      window.removeEventListener("resize", updateSize);
+      if (pendingRafRef.current !== null) {
+        cancelAnimationFrame(pendingRafRef.current);
+        pendingRafRef.current = null;
+      }
     };
-  }, [progressRef, runnerEaseRef, layoutMode]);
+  }, [layoutMode]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      draw(frameP, easeVal = 0) {
+        const clamped = Math.max(0, Math.min(1, frameP));
+        latestStateRef.current = { frameP: clamped, easeVal };
+
+        const targetFrame = 1 + Math.round(clamped * (TOTAL_FRAMES - 1));
+        if (
+          targetFrame === lastDrawnFrameRef.current &&
+          Math.abs(easeVal - lastEaseRef.current) <= 0.001
+        ) {
+          return;
+        }
+
+        if (pendingRafRef.current !== null) return;
+
+        pendingRafRef.current = requestAnimationFrame(() => {
+          pendingRafRef.current = null;
+          if (isCancelledRef.current) return;
+          const { frameP: latestP, easeVal: latestEase } =
+            latestStateRef.current;
+          const latestFrame = 1 + Math.round(latestP * (TOTAL_FRAMES - 1));
+          if (
+            latestFrame === lastDrawnFrameRef.current &&
+            Math.abs(latestEase - lastEaseRef.current) <= 0.001
+          ) {
+            return;
+          }
+          drawFrameRef.current?.(latestFrame, latestEase);
+        });
+      },
+    }),
+    []
+  );
 
   return (
     <div
@@ -225,4 +254,6 @@ export default function RunnerCanvasScrubber({
       />
     </div>
   );
-}
+});
+
+export default RunnerCanvasScrubber;

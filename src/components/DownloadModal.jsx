@@ -1,8 +1,129 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
 
 export default function DownloadModal({ isOpen, onClose }) {
-  if (!isOpen) return null;
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isVisible, setIsVisible] = useState(false);
+  const sheetRef = useRef(null);
+  const closeTimerRef = useRef(null);
+  const dragRef = useRef({ active: false, startY: 0, startTime: 0, lastY: 0 });
+
+  if (isOpen && !shouldRender) {
+    setShouldRender(true);
+  }
+  if (!isOpen && isVisible) {
+    setIsVisible(false);
+  }
+
+  useEffect(() => {
+    let raf1 = null;
+    let raf2 = null;
+
+    if (closeTimerRef.current) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+
+    if (isOpen) {
+      if (sheetRef.current) {
+        sheetRef.current.style.transition = '';
+        sheetRef.current.style.transform = '';
+      }
+      raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => {
+          setIsVisible(true);
+        });
+      });
+    } else {
+      closeTimerRef.current = window.setTimeout(() => {
+        setShouldRender(false);
+        closeTimerRef.current = null;
+      }, 220);
+    }
+
+    return () => {
+      if (raf1 !== null) window.cancelAnimationFrame(raf1);
+      if (raf2 !== null) window.cancelAnimationFrame(raf2);
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const handleSheetTransitionEnd = (e) => {
+    if (e.target !== sheetRef.current) return;
+    if (e.propertyName !== 'opacity' && e.propertyName !== 'transform') return;
+    if (!isOpen) {
+      if (closeTimerRef.current) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+      setShouldRender(false);
+    }
+  };
+
+  const handlePointerDown = (e) => {
+    if (window.innerWidth >= 640 || !sheetRef.current) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    sheetRef.current.style.transition = 'none';
+    dragRef.current = {
+      active: true,
+      startY: e.clientY,
+      startTime: performance.now(),
+      lastY: e.clientY,
+    };
+  };
+
+  const handlePointerMove = (e) => {
+    if (!dragRef.current.active || !sheetRef.current) return;
+    dragRef.current.lastY = e.clientY;
+    const rawDy = e.clientY - dragRef.current.startY;
+    const dy = rawDy < 0 ? rawDy * 0.18 : rawDy;
+    sheetRef.current.style.transform = `translate3d(0, ${dy}px, 0)`;
+  };
+
+  const handlePointerUp = (e) => {
+    if (!dragRef.current.active) return;
+    dragRef.current.active = false;
+
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+
+    const rawDy = e.clientY - dragRef.current.startY;
+    const velocity = rawDy / Math.max(1, performance.now() - dragRef.current.startTime);
+
+    if (sheetRef.current) {
+      sheetRef.current.style.transition = '';
+    }
+
+    if (rawDy > 110 || (rawDy > 24 && velocity > 0.11)) {
+      onClose();
+      window.requestAnimationFrame(() => {
+        if (sheetRef.current) {
+          sheetRef.current.style.transform = '';
+        }
+      });
+    } else if (sheetRef.current) {
+      sheetRef.current.style.transform = '';
+    }
+  };
+
+  if (!shouldRender) return null;
 
   const triggerDownload = () => {
     const link = document.createElement('a');
@@ -15,18 +136,43 @@ export default function DownloadModal({ isOpen, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#15151F]/40 backdrop-blur-md transition-all duration-300"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#15151F]/40 backdrop-blur-md transition-opacity motion-reduce:transition-opacity"
+      style={{
+        opacity: isVisible ? 1 : 0,
+        transitionDuration: isVisible ? '220ms' : '160ms',
+        transitionTimingFunction: 'var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))',
+      }}
       onClick={onClose}
     >
       <div
-        className="relative w-full max-w-lg p-6 sm:p-8 rounded-[28px] bg-[#F5F5F7]/95 backdrop-blur-2xl border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden"
+        ref={sheetRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="download-modal-title"
+        onTransitionEnd={handleSheetTransitionEnd}
+        className={`relative w-full max-w-lg p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 rounded-t-[28px] sm:rounded-[28px] bg-[#F5F5F7] border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden transition-[transform,opacity] ease-[var(--ease-drawer,cubic-bezier(0.32,0.72,0,1))] sm:ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] motion-reduce:duration-150 ${
+          isVisible
+            ? 'opacity-100 translate-y-0 sm:scale-100 duration-[280ms] sm:duration-[250ms]'
+            : 'opacity-0 translate-y-full sm:translate-y-2 sm:scale-[0.95] motion-reduce:translate-y-0 motion-reduce:scale-100 duration-[200ms] sm:duration-[180ms]'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile Sheet Grab Handle */}
+        <div
+          className="sm:hidden flex justify-center pt-1 pb-3 -mt-2 touch-none cursor-grab active:cursor-grabbing"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+        >
+          <span className="w-10 h-1 rounded-full bg-[#BCBDB4]/80" />
+        </div>
+
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-6 right-6 p-2 rounded-full bg-black/5 hover:bg-black/10 text-[#15151F]/60 hover:text-[#15151F] transition-colors cursor-pointer"
+          className="absolute top-6 right-6 p-2 rounded-full bg-black/5 hover:bg-black/10 text-[#15151F]/60 hover:text-[#15151F] transition-[transform,background-color,color] duration-150 ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] active:scale-[0.97] cursor-pointer"
           aria-label="Close modal"
         >
           <X size={18} />
@@ -41,7 +187,10 @@ export default function DownloadModal({ isOpen, onClose }) {
           />
           <div>
             <div className="flex items-baseline gap-2">
-              <span className="font-wordmark font-black italic text-2xl tracking-tight text-[#15151F]">
+              <span
+                id="download-modal-title"
+                className="font-wordmark font-black italic text-2xl tracking-tight text-[#15151F]"
+              >
                 STRADIO
               </span>
               <span className="font-sans font-semibold text-[10px] tracking-[0.2em] uppercase text-[#BA617B]">
@@ -58,7 +207,7 @@ export default function DownloadModal({ isOpen, onClose }) {
         <button
           type="button"
           onClick={triggerDownload}
-          className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-6 cursor-pointer shadow-md hover:shadow-lg"
+          className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-6 cursor-pointer"
         >
           <Download size={18} strokeWidth={2.4} />
           <span>Download STRADIO APK (Free)</span>

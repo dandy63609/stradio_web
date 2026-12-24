@@ -17,6 +17,10 @@
   --font-display: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-wordmark: 'Roboto Condensed', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sora: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 html {
@@ -42,16 +46,17 @@ body {
   background: linear-gradient(90deg, #DE857A 0%, #8652A4 100%);
   color: #FAF8F5;
   box-shadow: 0 8px 24px -4px rgba(222, 133, 122, 0.35);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  transition: transform var(--duration-press) var(--ease-out);
 }
 
-.stradio-gradient-pill:hover {
-  transform: translateY(-1px) scale(1.02);
-  box-shadow: 0 12px 28px -4px rgba(222, 133, 122, 0.45);
+@media (hover: hover) and (pointer: fine) {
+  .stradio-gradient-pill:hover {
+    transform: translateY(-1px) scale(1.02);
+  }
 }
 
 .stradio-gradient-pill:active {
-  transform: translateY(0) scale(0.98);
+  transform: translateY(0) scale(0.97);
 }
 
 ::-webkit-scrollbar {

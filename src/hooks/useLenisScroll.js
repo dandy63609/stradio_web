@@ -12,26 +12,63 @@ export function useLenisScroll() {
   const lenisRef = useRef(null);
 
   useEffect(() => {
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      touchMultiplier: 1.5,
-    });
-    lenisRef.current = lenis;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let lenis = null;
+    let tickerCallback = null;
 
-    lenis.on('scroll', ScrollTrigger.update);
-
-    const tickerCallback = (time) => {
-      lenis.raf(time * 1000);
+    const teardownLenis = () => {
+      if (tickerCallback) {
+        gsap.ticker.remove(tickerCallback);
+        tickerCallback = null;
+      }
+      if (lenis) {
+        lenis.destroy();
+        lenis = null;
+      }
+      lenisRef.current = null;
     };
-    gsap.ticker.add(tickerCallback);
-    gsap.ticker.lagSmoothing(0);
+
+    const setupLenis = () => {
+      if (lenis) return;
+      lenis = new Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true,
+        touchMultiplier: 1.5,
+      });
+      lenisRef.current = lenis;
+
+      lenis.on('scroll', ScrollTrigger.update);
+
+      tickerCallback = (time) => {
+        lenis.raf(time * 1000);
+      };
+      gsap.ticker.add(tickerCallback);
+      gsap.ticker.lagSmoothing(0);
+    };
+
+    const handleChange = (event) => {
+      if (event.matches) {
+        teardownLenis();
+        ScrollTrigger.refresh();
+      } else {
+        setupLenis();
+        ScrollTrigger.refresh();
+      }
+    };
+
+    if (mq.matches) {
+      teardownLenis();
+      ScrollTrigger.refresh();
+    } else {
+      setupLenis();
+    }
+
+    mq.addEventListener('change', handleChange);
 
     return () => {
-      gsap.ticker.remove(tickerCallback);
-      lenis.destroy();
-      lenisRef.current = null;
+      mq.removeEventListener('change', handleChange);
+      teardownLenis();
     };
   }, []);
 

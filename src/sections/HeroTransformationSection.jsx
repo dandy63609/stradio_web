@@ -2,25 +2,136 @@ import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import RunnerCanvasScrubber from "../animations/RunnerCanvasScrubber";
+import LegendFlameBar from "../animations/LegendFlameBar";
+import { rangeProgress } from "../hooks/useScrollProgress";
 
 gsap.registerPlugin(ScrollTrigger);
 
 /**
- * Custom hook to manage GSAP ScrollTrigger timeline and frame interpolation progress
+ * Tracks Tailwind's `lg` breakpoint (min-width: 1024px) so only one canvas mounts
  */
-function useHeroScrollAnimation(containerRef, scrollProgressRef, runnerEaseRef) {
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.matchMedia("(min-width: 1024px)").matches;
+  });
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const handleChange = (e) => setIsDesktop(e.matches);
+    mql.addEventListener("change", handleChange);
+    return () => mql.removeEventListener("change", handleChange);
+  }, []);
+
+  return isDesktop;
+}
+
+export default function HeroTransformationSection({ onDownloadClick }) {
+  const containerRef = useRef(null);
+  const indicatorRef = useRef(null);
+  const chevronRef = useRef(null);
+  const desktopViewRef = useRef(null);
+  const mobileViewRef = useRef(null);
+  const desktopGroupARef = useRef(null);
+  const desktopGroupBRef = useRef(null);
+  const desktopGroupCRef = useRef(null);
+  const mobileGroupARef = useRef(null);
+  const mobileGroupBRef = useRef(null);
+  const mobileGroupCRef = useRef(null);
+  const scrubberRef = useRef(null);
+  const flameBarRef = useRef(null);
+  const reducedMotionRef = useRef(
+    typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  const isDesktop = useIsDesktop();
   const isInitialSettled =
     typeof window !== "undefined" &&
     (new URLSearchParams(window.location.search).get("scroll") === "1" ||
       new URLSearchParams(window.location.search).get("scene") === "1");
 
-  const [scrollProgress, setScrollProgress] = useState(
-    isInitialSettled ? 1 : 0
-  );
-
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    reducedMotionRef.current = mq.matches;
+    let currentProgress = isInitialSettled ? 1 : 0;
+
+    const applyGroupStyle = (el, t, yOffset, reduce) => {
+      if (!el) return;
+      el.style.opacity = String(t);
+      el.style.transform = reduce
+        ? "translate3d(0, 0, 0)"
+        : `translate3d(0, ${(1 - t) * yOffset}px, 0)`;
+    };
+
+    const applyHeroProgress = (p) => {
+      currentProgress = p;
+      const reduce = reducedMotionRef.current;
+
+      // Frame scrubber completes all 48 frames smoothly across scroll
+      const frameP = Math.min(1, Math.max(0, p / 0.85));
+
+      // Runner movement: starts at 15% scroll, smoothly glides into settled spot by 75% scroll
+      const rProg = Math.min(1, Math.max(0, (p - 0.15) / 0.6));
+      const rEase = rProg * rProg * (3 - 2 * rProg);
+
+      // Phase computations:
+      // 0% -> 15%: Chevron indicator guides user and fades out smoothly
+      const indicatorOpacity = Math.max(0, 1 - p / 0.15);
+
+      // UI reveal progress (starts at 50% scroll, settles by 80%)
+      const uiProgress = rangeProgress(p, 0.5, 0.8, false);
+      const tA = rangeProgress(p, 0.5, 0.72, false);
+      const tB = rangeProgress(p, 0.55, 0.76, false);
+      const tC = rangeProgress(p, 0.6, 0.8, false);
+      const isSettled = p >= 0.8;
+
+      scrubberRef.current?.draw(frameP, rEase);
+      flameBarRef.current?.setVisible(p >= 0.48);
+
+      if (indicatorRef.current) {
+        indicatorRef.current.style.opacity = String(indicatorOpacity);
+        indicatorRef.current.style.transform = reduce
+          ? "translate3d(0, 0, 0)"
+          : `translate3d(0, ${(1 - indicatorOpacity) * 20}px, 0)`;
+      }
+
+      if (chevronRef.current) {
+        chevronRef.current.style.animationPlayState =
+          indicatorOpacity > 0.01 && !reduce ? "running" : "paused";
+      }
+
+      if (desktopViewRef.current) {
+        desktopViewRef.current.style.opacity = uiProgress > 0 ? "1" : "0";
+        desktopViewRef.current.style.transform = "none";
+        desktopViewRef.current.style.pointerEvents = isSettled ? "auto" : "none";
+      }
+
+      applyGroupStyle(desktopGroupARef.current, tA, 18, reduce);
+      applyGroupStyle(desktopGroupBRef.current, tB, 18, reduce);
+      applyGroupStyle(desktopGroupCRef.current, tC, 16, reduce);
+
+      if (mobileViewRef.current) {
+        mobileViewRef.current.style.opacity = uiProgress > 0 ? "1" : "0";
+        mobileViewRef.current.style.transform = "none";
+        mobileViewRef.current.style.pointerEvents = isSettled ? "auto" : "none";
+      }
+
+      applyGroupStyle(mobileGroupARef.current, tA, 18, reduce);
+      applyGroupStyle(mobileGroupBRef.current, tB, 18, reduce);
+      applyGroupStyle(mobileGroupCRef.current, tC, 16, reduce);
+    };
+
+    const handleMotionChange = (e) => {
+      reducedMotionRef.current = e.matches;
+      applyHeroProgress(currentProgress);
+    };
+
+    mq.addEventListener("change", handleMotionChange);
+    applyHeroProgress(currentProgress);
 
     const trigger = ScrollTrigger.create({
       trigger: container,
@@ -28,51 +139,21 @@ function useHeroScrollAnimation(containerRef, scrollProgressRef, runnerEaseRef) 
       end: "bottom bottom",
       scrub: 0.1,
       onUpdate: (self) => {
-        const p = self.progress;
-        // Frame scrubber completes all 48 frames smoothly across scroll
-        const frameP = Math.min(1, Math.max(0, p / 0.85));
-        scrollProgressRef.current = frameP;
-
-        // Runner movement: starts at 15% scroll, smoothly glides into settled spot by 75% scroll
-        const rProg = Math.min(1, Math.max(0, (p - 0.15) / 0.6));
-        const rEase = rProg * rProg * (3 - 2 * rProg);
-        runnerEaseRef.current = rEase;
-
-        setScrollProgress(p);
+        if (isInitialSettled && window.scrollY === 0 && self.progress === 0) {
+          return;
+        }
+        applyHeroProgress(self.progress);
       },
     });
 
     return () => {
+      mq.removeEventListener("change", handleMotionChange);
       trigger.kill();
     };
-  }, [containerRef, scrollProgressRef, runnerEaseRef]);
+  }, [isInitialSettled]);
 
-  // Phase computations:
-  // 0% -> 15%: Chevron indicator guides user and fades out smoothly
-  const indicatorOpacity = Math.max(0, 1 - scrollProgress / 0.15);
-
-  // UI reveal progress (starts at 50% scroll, settles by 80%)
-  const uiProgress = Math.min(1, Math.max(0, (scrollProgress - 0.5) / 0.3));
-  const isSettled = scrollProgress >= 0.8;
-
-  return { scrollProgress, indicatorOpacity, uiProgress, isSettled };
-}
-
-export default function HeroTransformationSection({ onDownloadClick }) {
-  const containerRef = useRef(null);
-  const isInitialSettled =
-    typeof window !== "undefined" &&
-    (new URLSearchParams(window.location.search).get("scroll") === "1" ||
-      new URLSearchParams(window.location.search).get("scene") === "1");
-
-  const scrollProgressRef = useRef(isInitialSettled ? 1 : 0);
-  const runnerEaseRef = useRef(isInitialSettled ? 1 : 0);
-
-  const { indicatorOpacity, uiProgress, isSettled } = useHeroScrollAnimation(
-    containerRef,
-    scrollProgressRef,
-    runnerEaseRef
-  );
+  const initialIndicatorOpacity = isInitialSettled ? 0 : 1;
+  const initialUiProgress = isInitialSettled ? 1 : 0;
 
   return (
     <section
@@ -83,40 +164,44 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       {/* Sticky 100svh Viewport Stage */}
       <div className="sticky top-0 left-0 w-full h-[100svh] overflow-hidden flex items-center justify-center bg-[#F5F5F7]">
         {/* FIRST FRAME (Scroll 0%): Minimalist Scroll Indicator */}
-        <ScrollIndicator opacity={indicatorOpacity} />
+        <ScrollIndicator
+          indicatorRef={indicatorRef}
+          chevronRef={chevronRef}
+          initialOpacity={initialIndicatorOpacity}
+        />
 
         {/* RUNNER LAYER: 120fps Canvas Scrubber (48 Frames WebP) */}
-        {/* Desktop Runner */}
-        <div className="hidden lg:block absolute inset-0 z-10 pointer-events-none">
+        <div className="absolute inset-0 z-10 pointer-events-none">
           <RunnerCanvasScrubber
-            progressRef={scrollProgressRef}
-            runnerEaseRef={runnerEaseRef}
-            layoutMode="desktop"
-            className="w-full h-full"
-          />
-        </div>
-
-        {/* Mobile Runner */}
-        <div className="lg:hidden absolute inset-0 z-10 pointer-events-none">
-          <RunnerCanvasScrubber
-            progressRef={scrollProgressRef}
-            runnerEaseRef={runnerEaseRef}
-            layoutMode="mobile"
+            ref={scrubberRef}
+            initialProgress={isInitialSettled ? 1 : 0}
+            initialEase={isInitialSettled ? 1 : 0}
+            layoutMode={isDesktop ? "desktop" : "mobile"}
             className="w-full h-full"
           />
         </div>
 
         {/* LAST FRAME: DESKTOP SETTLED UI */}
         <DesktopSettledView
-          uiProgress={uiProgress}
-          isSettled={isSettled}
+          viewRef={desktopViewRef}
+          groupARef={desktopGroupARef}
+          groupBRef={desktopGroupBRef}
+          groupCRef={desktopGroupCRef}
+          flameBarRef={flameBarRef}
+          isDesktop={isDesktop}
+          initialUiProgress={initialUiProgress}
+          initialIsSettled={isInitialSettled}
           onDownloadClick={onDownloadClick}
         />
 
         {/* LAST FRAME: MOBILE SETTLED UI */}
         <MobileSettledView
-          uiProgress={uiProgress}
-          isSettled={isSettled}
+          viewRef={mobileViewRef}
+          groupARef={mobileGroupARef}
+          groupBRef={mobileGroupBRef}
+          groupCRef={mobileGroupCRef}
+          initialUiProgress={initialUiProgress}
+          initialIsSettled={isInitialSettled}
           onDownloadClick={onDownloadClick}
         />
       </div>
@@ -127,19 +212,20 @@ export default function HeroTransformationSection({ onDownloadClick }) {
 /**
  * Floating scroll prompt shown at 0% scroll
  */
-function ScrollIndicator({ opacity }) {
+function ScrollIndicator({ indicatorRef, chevronRef, initialOpacity }) {
   return (
     <div
-      className="absolute bottom-8 sm:bottom-12 z-40 flex flex-col items-center gap-2 pointer-events-none transition-opacity duration-300"
+      ref={indicatorRef}
+      className="absolute bottom-8 sm:bottom-12 z-40 flex flex-col items-center gap-2 pointer-events-none"
       style={{
-        opacity,
-        transform: `translate3d(0, ${(1 - opacity) * 20}px, 0)`,
+        opacity: initialOpacity,
+        transform: `translate3d(0, ${(1 - initialOpacity) * 20}px, 0)`,
       }}
     >
       <span className="font-sans font-semibold text-[11px] sm:text-[12px] tracking-[0.2em] text-[#15151F]/60 uppercase">
         Scroll to explore
       </span>
-      <div className="animate-float-indicator">
+      <div ref={chevronRef} className="animate-float-indicator">
         <svg
           className="w-5 h-5 text-[#15151F]/70"
           viewBox="0 0 24 24"
@@ -177,14 +263,25 @@ function YCLogo({ className = "w-3.5 h-3.5" }) {
   );
 }
 
-function DesktopSettledView({ uiProgress, isSettled, onDownloadClick }) {
+function DesktopSettledView({
+  viewRef,
+  groupARef,
+  groupBRef,
+  groupCRef,
+  flameBarRef,
+  isDesktop,
+  initialUiProgress,
+  initialIsSettled,
+  onDownloadClick,
+}) {
   return (
     <div
-      className="hidden lg:flex absolute inset-0 z-30 flex-col justify-between p-6 xl:p-10 pointer-events-none transition-all duration-300 ease-out"
+      ref={viewRef}
+      className="hidden lg:flex absolute inset-0 z-30 flex-col justify-between p-6 xl:p-10 pointer-events-none"
       style={{
-        opacity: uiProgress,
-        transform: `translate3d(0, ${(1 - uiProgress) * 24}px, 0)`,
-        pointerEvents: isSettled ? "auto" : "none",
+        opacity: initialUiProgress > 0 ? 1 : 0,
+        transform: "none",
+        pointerEvents: initialIsSettled ? "auto" : "none",
       }}
     >
       {/* Header Spacer (Navbar is fixed at top) */}
@@ -193,61 +290,89 @@ function DesktopSettledView({ uiProgress, isSettled, onDownloadClick }) {
       {/* Main Hero Pitch (Right Column - 1:1 Figma Layout) */}
       <div className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col justify-center px-4 xl:px-8">
         <div className="ml-auto w-[52%] max-w-[480px] xl:max-w-[560px] flex flex-col gap-2 xl:gap-3.5">
-          {/* Eyebrow Pill: "not backed by YC" (Apple Design Frosted Glass Pill) */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_10px_-2px_rgba(21,21,31,0.06)] select-none w-fit transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]">
-            <YCLogo className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium text-[11px] xl:text-[12px] tracking-[0.04em] text-[#15151F]/75">
-              not backed by YC
-            </span>
-          </div>
-
-          {/* Headline Lockup: "Run the" / "Vibe." with Gradient Underline */}
-          <div className="relative">
-            <h1 className="font-display font-black italic text-[#15151F] text-[54px] xl:text-[68px] 2xl:text-[72px] leading-[0.92] tracking-[-0.05em]">
-              <span className="block">Run the</span>
-              <span className="block">Vibe.</span>
-            </h1>
-
-            {/* Gradient Accent Bar directly under the baseline of 'Vibe.' */}
-            <div
-              className="w-[100px] xl:w-[140px] h-[3.5px] xl:h-[4.5px] rounded-[4px] bg-gradient-to-r from-[#de857a] via-[#ba617b] to-[#a273af] mt-1.5 xl:mt-2"
-              aria-hidden="true"
-            />
-          </div>
-
-          {/* Tagline */}
-          <p className="font-display font-normal italic text-[#171918] text-[16px] xl:text-[20px] tracking-[-0.03em] leading-tight">
-            Movement becomes music.
-          </p>
-
-          {/* Description */}
-          <p className="font-sans font-normal text-[#171918]/85 text-[11px] xl:text-[13px] leading-[1.38] max-w-[360px]">
-            STRADIO is a movement-powered music experience that turns every
-            step into your soundtrack.
-          </p>
-
-          {/* Get the App CTA Pill */}
-          <div className="pt-1 xl:pt-2">
-            <button
-              type="button"
-              onClick={() => onDownloadClick("hero_desktop_cta")}
-              className="group inline-flex items-center gap-2.5 bg-[#15151F] text-[#F5F5F7] rounded-[100px] px-5 xl:px-6 py-2 xl:py-2.5 border border-[#15151F] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md hover:shadow-xl pointer-events-auto"
-            >
-              <span className="font-sans font-medium text-[12px] xl:text-[14px]">
-                Get the App
+          {/* Group A: Eyebrow Pill + Headline Lockup */}
+          <div
+            ref={groupARef}
+            className="flex flex-col gap-2 xl:gap-3.5"
+            style={{
+              opacity: initialUiProgress,
+              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
+            }}
+          >
+            {/* Eyebrow Pill: "not backed by YC" (Apple Design Frosted Glass Pill) */}
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_10px_-2px_rgba(21,21,31,0.06)] select-none w-fit">
+              <YCLogo className="w-3.5 h-3.5" />
+              <span className="font-sans font-medium text-[11px] xl:text-[12px] tracking-[0.04em] text-[#15151F]/75">
+                not backed by YC
               </span>
-              <img
-                src="/assets/images/figma/figma_arrow.svg"
-                alt=""
-                className="w-3.5 h-3 object-contain transition-transform duration-200 group-hover:translate-x-1"
+            </div>
+
+            {/* Headline Lockup: "Run the" / "Vibe." with Gradient Underline */}
+            <div className="relative">
+              <h1 className="font-display font-black italic text-[#15151F] text-[54px] xl:text-[68px] 2xl:text-[72px] leading-[0.92] tracking-[-0.05em]">
+                <span className="block">Run the</span>
+                <span className="block">Vibe.</span>
+              </h1>
+
+              {/* WebGL2 Procedural Fire & Smooth Legend Aura Bar directly under 'Vibe.' */}
+              <LegendFlameBar
+                ref={flameBarRef}
+                enabled={isDesktop}
+                initialVisible={initialIsSettled}
               />
-            </button>
+            </div>
+          </div>
+
+          {/* Group B: Tagline + Description + CTA */}
+          <div
+            ref={groupBRef}
+            className="flex flex-col gap-2 xl:gap-3.5"
+            style={{
+              opacity: initialUiProgress,
+              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
+            }}
+          >
+            {/* Tagline */}
+            <p className="font-display font-normal italic text-[#171918] text-[16px] xl:text-[20px] tracking-[-0.03em] leading-tight">
+              Movement becomes music.
+            </p>
+
+            {/* Description */}
+            <p className="font-sans font-normal text-[#171918]/85 text-[11px] xl:text-[13px] leading-[1.38] max-w-[360px]">
+              STRADIO is a movement-powered music experience that turns every
+              step into your soundtrack.
+            </p>
+
+            {/* Get the App CTA Pill */}
+            <div className="pt-1 xl:pt-2">
+              <button
+                type="button"
+                onClick={() => onDownloadClick("hero_desktop_cta")}
+                className="group inline-flex items-center gap-2.5 bg-[#15151F] text-[#F5F5F7] rounded-[100px] px-5 xl:px-6 py-2 xl:py-2.5 border border-[#15151F] hover:scale-[1.03] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
+              >
+                <span className="font-sans font-medium text-[12px] xl:text-[14px]">
+                  Get the App
+                </span>
+                <img
+                  src="/assets/images/figma/figma_arrow.svg"
+                  alt=""
+                  className="w-3.5 h-3 object-contain transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-1"
+                />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Bottom Row: 3 Benefit Pillars + Registration Markers */}
-      <div className="w-full max-w-[1920px] mx-auto px-4 xl:px-8 pt-4 pb-2">
+      {/* Group C: Bottom Row (3 Benefit Pillars + Registration Markers) */}
+      <div
+        ref={groupCRef}
+        className="w-full max-w-[1920px] mx-auto px-4 xl:px-8 pt-4 pb-2"
+        style={{
+          opacity: initialUiProgress,
+          transform: `translate3d(0, ${(1 - initialUiProgress) * 16}px, 0)`,
+        }}
+      >
         <div className="flex items-end justify-between gap-8 pb-2">
           {/* ============================================================== */}
           {/* 3 Product Benefits (Desktop)                                  */}
@@ -377,14 +502,23 @@ function MobileFeatureCard({
 /**
  * Mobile Settled UI View (Screens < 1024px)
  */
-function MobileSettledView({ uiProgress, isSettled, onDownloadClick }) {
+function MobileSettledView({
+  viewRef,
+  groupARef,
+  groupBRef,
+  groupCRef,
+  initialUiProgress,
+  initialIsSettled,
+  onDownloadClick,
+}) {
   return (
     <div
-      className="lg:hidden absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6 pointer-events-none transition-all duration-300 ease-out"
+      ref={viewRef}
+      className="lg:hidden absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6 pointer-events-none"
       style={{
-        opacity: uiProgress,
-        transform: `translate3d(0, ${(1 - uiProgress) * 20}px, 0)`,
-        pointerEvents: isSettled ? "auto" : "none",
+        opacity: initialUiProgress > 0 ? 1 : 0,
+        transform: "none",
+        pointerEvents: initialIsSettled ? "auto" : "none",
       }}
     >
       {/* Top-Right Ribbon Flourish */}
@@ -399,49 +533,76 @@ function MobileSettledView({ uiProgress, isSettled, onDownloadClick }) {
       {/* Right Hero Pitch Block */}
       <div className="flex-1 flex flex-col justify-start items-end text-right pr-1 pt-3">
         <div className="flex flex-col items-end">
-          {/* 1. TITLE: mb-[6px] */}
-          <h1 className="font-display font-black italic text-[#0b0c0c] text-[36px] sm:text-[44px] leading-[0.92] tracking-[-0.05em] mb-[6px]">
-            <span className="block">Run the</span>
-            <span className="block">Vibe.</span>
-          </h1>
+          {/* Group A: Headline + Tagline */}
+          <div
+            ref={groupARef}
+            className="flex flex-col items-end"
+            style={{
+              opacity: initialUiProgress,
+              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
+            }}
+          >
+            {/* 1. TITLE: mb-[6px] */}
+            <h1 className="font-display font-black italic text-[#0b0c0c] text-[36px] sm:text-[44px] leading-[0.92] tracking-[-0.05em] mb-[6px]">
+              <span className="block">Run the</span>
+              <span className="block">Vibe.</span>
+            </h1>
 
-          {/* 2. TAGLINE: mb-[14px] */}
-          <p className="font-display font-normal italic text-[#0b0c0c] text-[12px] sm:text-[17px] tracking-[-0.02em] leading-tight mb-[14px]">
-            Movement becomes music.
-          </p>
-
-          {/* 3. DESCRIPTION BOX / DIV: w-[150px] mb-[20px] */}
-          <div className="w-[150px] mb-[20px]">
-            <p className="font-sans font-normal text-[#303030] text-[10px] sm:text-[12px] leading-[1.32]">
-              STRADIO is a movement music experience that turns every step
-              into your soundtrack.
+            {/* 2. TAGLINE: mb-[14px] */}
+            <p className="font-display font-normal italic text-[#0b0c0c] text-[12px] sm:text-[17px] tracking-[-0.02em] leading-tight mb-[14px]">
+              Movement becomes music.
             </p>
           </div>
 
-          {/* 4. BUTTON: px-1.5 py-1 text-[7px] */}
-          <div className="pointer-events-auto">
-            <button
-              type="button"
-              onClick={() => onDownloadClick("hero_mobile_cta")}
-              className="bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] hover:scale-105 active:scale-95 transition-transform duration-200 cursor-pointer shadow-md"
-            >
-              <div className="bg-[#0b0c0c] text-white px-1.5 py-1 rounded-[40px] flex items-center gap-2">
-                <span className="font-sans font-medium text-[7px] sm:text-[12px]">
-                  Get the App
-                </span>
-                <img
-                  src="/assets/images/figma/figma_arrow.svg"
-                  alt=""
-                  className="w-3.5 h-3 object-contain"
-                />
-              </div>
-            </button>
+          {/* Group B: Description Box + Button */}
+          <div
+            ref={groupBRef}
+            className="flex flex-col items-end"
+            style={{
+              opacity: initialUiProgress,
+              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
+            }}
+          >
+            {/* 3. DESCRIPTION BOX / DIV: w-[150px] mb-[20px] */}
+            <div className="w-[150px] mb-[20px]">
+              <p className="font-sans font-normal text-[#303030] text-[10px] sm:text-[12px] leading-[1.32]">
+                STRADIO is a movement music experience that turns every step
+                into your soundtrack.
+              </p>
+            </div>
+
+            {/* 4. BUTTON: px-1.5 py-1 text-[7px] */}
+            <div className="pointer-events-auto">
+              <button
+                type="button"
+                onClick={() => onDownloadClick("hero_mobile_cta")}
+                className="bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md"
+              >
+                <div className="bg-[#0b0c0c] text-white px-1.5 py-1 rounded-[40px] flex items-center gap-2">
+                  <span className="font-sans font-medium text-[7px] sm:text-[12px]">
+                    Get the App
+                  </span>
+                  <img
+                    src="/assets/images/figma/figma_arrow.svg"
+                    alt=""
+                    className="w-3.5 h-3 object-contain"
+                  />
+                </div>
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Bottom Floating Cards & Beat Rhythm Connectors */}
-      <div className="w-full pb-2">
+      {/* Group C: Bottom Floating Cards & Beat Rhythm Connectors */}
+      <div
+        ref={groupCRef}
+        className="w-full pb-2"
+        style={{
+          opacity: initialUiProgress,
+          transform: `translate3d(0, ${(1 - initialUiProgress) * 16}px, 0)`,
+        }}
+      >
         {/* FEATURE CARDS ROW (All 3 cards together) + YC Badge */}
         <div
           className="relative flex flex-col items-center justify-center gap-3 py-1 mb-[0px]"
@@ -511,7 +672,7 @@ function MobileSettledView({ uiProgress, isSettled, onDownloadClick }) {
           </div>
 
           {/* Frosted Glass Badge: "not backed by YC" with YC Logo (Mobile) */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_8px_-1px_rgba(21,21,31,0.06)] select-none transition-transform duration-200 hover:scale-[1.02] active:scale-[0.98]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_8px_-1px_rgba(21,21,31,0.06)] select-none">
             <YCLogo className="w-3.5 h-3.5" />
             <span className="font-sans font-medium text-[10px] sm:text-[11px] tracking-[0.04em] text-[#15151F]/75">
               not backed by YC

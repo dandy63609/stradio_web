@@ -12,7 +12,7 @@ import AudioVibePlayer from "./components/AudioVibePlayer";
 import DownloadModal from "./components/DownloadModal";
 
 export default function App() {
-  useLenisScroll();
+  const lenisRef = useLenisScroll();
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
 
   useEffect(() => {
@@ -49,15 +49,21 @@ export default function App() {
     if (params.get("section") === "features") {
       setTimeout(() => {
         const el = document.getElementById("features");
-        if (el) el.scrollIntoView({ behavior: "auto" });
+        if (el) {
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(el, { immediate: true });
+          } else {
+            el.scrollIntoView({ behavior: "auto" });
+          }
+        }
       }, 100);
     }
-  }, []);
+  }, [lenisRef]);
 
   return (
     <div className="relative min-h-screen w-full selection:bg-[#DE857A] selection:text-white bg-[#F5F5F7] text-[#15151F]">
       {/* Top Navigation */}
-      <Navbar onDownloadClick={handleDownloadClick} />
+      <Navbar onDownloadClick={handleDownloadClick} lenisRef={lenisRef} />
 
       {/* Main Experience-First Scroll Storyboard */}
       <main>
