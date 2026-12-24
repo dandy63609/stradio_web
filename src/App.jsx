@@ -11,13 +11,14 @@ import YourTurn from "./sections/YourTurn";
 import ClosingFooter from "./sections/ClosingFooter";
 import AudioVibePlayer from "./components/AudioVibePlayer";
 import DownloadModal from "./components/DownloadModal";
-import { VERSION } from "./lib/release";
+import { useRelease } from "./lib/release";
 
 // Analytics is loaded separately, and only when a real key is configured
 let posthog = null;
 
 export default function App() {
   const lenisRef = useLenisScroll();
+  const release = useRelease();
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
 
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function App() {
       if (posthog?.__loaded) {
         posthog.capture("apk_download_clicked", {
           source,
-          version: VERSION,
+          version: release.version,
         });
       }
     } catch {
@@ -96,6 +97,7 @@ export default function App() {
         isOpen={isDownloadModalOpen}
         onClose={closeDownloadModal}
         lenisRef={lenisRef}
+        release={release}
       />
     </div>
   );

@@ -1,7 +1,43 @@
-// The app release this site offers. After a new release on GitHub, change VERSION only.
-export const VERSION = "v0.1.10";
+// The app files this site offers: always those of the newest release on GitHub.
+import { useEffect, useState } from "react";
 
-const apk = (phone) =>
-  `https://github.com/dandy63609/stradio_app/releases/download/${VERSION}/stradio-${VERSION}-${phone}.apk`;
-export const APK = apk("arm64-v8a"); // modern 64-bit phones
-export const APK_OLD_PHONES = apk("armeabi-v7a");
+const REPO = "dandy63609/stradio_app";
+const FILES = `https://github.com/${REPO}/releases/download/`;
+
+// Offered until GitHub has answered, and when it does not answer.
+const VERSION = "v0.1.10";
+const KNOWN = {
+  version: VERSION,
+  apk: `${FILES}${VERSION}/stradio-${VERSION}-arm64-v8a.apk`, // modern 64-bit phones
+  apkOldPhones: `${FILES}${VERSION}/stradio-${VERSION}-armeabi-v7a.apk`,
+  iphone: null,
+};
+
+async function newestRelease() {
+  const answer = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`);
+  if (!answer.ok) return KNOWN;
+  const { tag_name: version, assets } = await answer.json();
+  const file = (ending) =>
+    assets.map((asset) => asset.browser_download_url).find((url) => url.startsWith(FILES) && url.endsWith(ending)) ?? null;
+  const release = {
+    version,
+    apk: file("-arm64-v8a.apk"),
+    apkOldPhones: file("-armeabi-v7a.apk"),
+    iphone: file("-ios-unsigned.ipa"), // added to a release a few minutes after the APKs
+  };
+  return release.apk && release.apkOldPhones ? release : KNOWN;
+}
+
+export function useRelease() {
+  const [release, setRelease] = useState(KNOWN);
+  useEffect(() => {
+    let isCurrent = true;
+    newestRelease()
+      .then((newest) => isCurrent && setRelease(newest))
+      .catch(() => {}); // Offline or blocked: keep the known release
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+  return release;
+}

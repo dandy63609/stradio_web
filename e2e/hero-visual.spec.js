@@ -30,7 +30,8 @@ test.describe('Hero Immersion & Settled Layout Contract (Figma 1:1 Alignment)', 
     const canvas = page.locator('#runner-canvas');
     await expect(canvas).toBeVisible();
 
-    const headline = page.locator('h1:visible');
+    // On phones the words are placed freely, so the h1 itself has no height
+    const headline = page.locator('h1:visible, h1 span:visible').first();
     await expect(headline).toBeVisible();
 
     await page.waitForTimeout(600);

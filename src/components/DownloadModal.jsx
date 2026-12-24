@@ -1,8 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
-import { APK, APK_OLD_PHONES, VERSION } from '../lib/release';
 
-export default function DownloadModal({ isOpen, onClose, lenisRef }) {
+export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
   const sheetRef = useRef(null);
@@ -225,14 +224,14 @@ export default function DownloadModal({ isOpen, onClose, lenisRef }) {
               </span>
             </div>
             <p className="font-sans text-xs text-[#171918]/70 mt-0.5">
-              Android APK · {VERSION} · Direct Build
+              Android APK · {release.version} · Direct Build
             </p>
           </div>
         </div>
 
         {/* Official Brand Gradient Direct Download Button */}
         <a
-          href={APK}
+          href={release.apk}
           className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-5 sm:mb-3 cursor-pointer"
         >
           <Download size={18} strokeWidth={2.4} />
@@ -285,10 +284,27 @@ export default function DownloadModal({ isOpen, onClose, lenisRef }) {
         {/* Modal Footer Note */}
         <p className="font-sans text-[12px] text-center text-[#171918]/70">
           Works on Android 8.0 and newer. Older 32-bit phone?{' '}
-          <a href={APK_OLD_PHONES} className="font-semibold text-[#15151F] underline underline-offset-2">
+          <a href={release.apkOldPhones} className="font-semibold text-[#15151F] underline underline-offset-2">
             Use this file
           </a>
         </p>
+        {release.iphone && (
+          <p className="font-sans text-[12px] text-center text-[#171918]/70 mt-1.5">
+            iPhone test version:{' '}
+            <a href={release.iphone} className="font-semibold text-[#15151F] underline underline-offset-2">
+              get the file
+            </a>
+            {' · '}
+            <a
+              href="https://github.com/dandy63609/stradio_app/blob/main/docs/IOS.md#install"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#15151F] underline underline-offset-2"
+            >
+              how to install
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );
