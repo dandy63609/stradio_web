@@ -5,12 +5,12 @@ const REPO = "dandy63609/stradio_app";
 const FILES = `https://github.com/${REPO}/releases/download/`;
 
 // Offered until GitHub has answered, and when it does not answer.
-const VERSION = "v0.1.10";
+const VERSION = "v0.1.11";
 const KNOWN = {
   version: VERSION,
   apk: `${FILES}${VERSION}/stradio-${VERSION}-arm64-v8a.apk`, // modern 64-bit phones
   apkOldPhones: `${FILES}${VERSION}/stradio-${VERSION}-armeabi-v7a.apk`,
-  iphone: null,
+  iphone: `${FILES}${VERSION}/stradio-${VERSION}-ios-unsigned.ipa`,
 };
 
 async function newestRelease() {
@@ -23,7 +23,8 @@ async function newestRelease() {
     version,
     apk: file("-arm64-v8a.apk"),
     apkOldPhones: file("-armeabi-v7a.apk"),
-    iphone: file("-ios-unsigned.ipa"), // added to a release a few minutes after the APKs
+    // Comes some minutes after the APKs. Until then the known one is offered.
+    iphone: file("-ios-unsigned.ipa") ?? KNOWN.iphone,
   };
   return release.apk && release.apkOldPhones ? release : KNOWN;
 }

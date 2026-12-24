@@ -1,9 +1,40 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
 
+const LINK = 'font-semibold text-[#15151F] underline underline-offset-2';
+const Dark = ({ children }) => <strong className="text-[#15151F]">{children}</strong>;
+const Pink = ({ children }) => <strong className="text-[#BA617B]">{children}</strong>;
+
+const PHONES = {
+  android: {
+    label: 'Android',
+    file: 'apk',
+    where: 'Install it on your Android phone.',
+    title: 'Android Sideloading Guide',
+    steps: [
+      <>When Chrome shows <Dark>"File might be harmful"</Dark>, tap <Pink>"Download anyway"</Pink>.</>,
+      <>Open the downloaded APK → Tap <Dark>"Settings"</Dark> when the security prompt appears.</>,
+      <>Toggle on <Dark>"Allow from this source"</Dark> → Tap <Pink>"Install"</Pink>.</>,
+    ],
+  },
+  iphone: {
+    label: 'iPhone (iOS)',
+    file: 'iphone',
+    where: 'Download and install it from a computer.',
+    title: 'iPhone Install Guide',
+    steps: [
+      <>Install <a href="https://sideloadly.io" target="_blank" rel="noreferrer" className={LINK}>Sideloadly</a> on the computer and connect your iPhone with a cable.</>,
+      <>Drag the file into it, enter an Apple ID and press <Pink>"Start"</Pink>. A spare Apple ID is safer.</>,
+      <>On the iPhone, trust that Apple ID in <Dark>General → VPN & Device Management</Dark>, then turn on <Dark>Developer Mode</Dark> in Privacy & Security.</>,
+    ],
+  },
+};
+
 export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
+  const [phone, setPhone] = useState(() => (/iPhone/.test(navigator.userAgent) ? 'iphone' : 'android'));
+  const guide = PHONES[phone];
   const sheetRef = useRef(null);
   const closeTimerRef = useRef(null);
   const dragRef = useRef({ active: false, startY: 0, startTime: 0, lastY: 0 });
@@ -176,7 +207,7 @@ export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
         aria-modal="true"
         aria-labelledby="download-modal-title"
         onTransitionEnd={handleSheetTransitionEnd}
-        className={`relative outline-none w-full max-w-lg p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 rounded-t-[28px] sm:rounded-[28px] bg-[#F5F5F7] border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden transition-[transform,opacity] ease-[var(--ease-drawer,cubic-bezier(0.32,0.72,0,1))] sm:ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] motion-reduce:duration-150 ${
+        className={`relative outline-none w-full max-w-lg p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 rounded-t-[28px] sm:rounded-[28px] bg-[#F5F5F7] border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] max-h-dvh overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] ease-[var(--ease-drawer,cubic-bezier(0.32,0.72,0,1))] sm:ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] motion-reduce:duration-150 ${
           isVisible
             ? 'opacity-100 translate-y-0 sm:scale-100 duration-[280ms] sm:duration-[250ms]'
             : 'opacity-0 translate-y-full sm:translate-y-2 sm:scale-[0.95] motion-reduce:translate-y-0 motion-reduce:scale-100 duration-[200ms] sm:duration-[180ms]'
@@ -224,87 +255,63 @@ export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
               </span>
             </div>
             <p className="font-sans text-xs text-[#171918]/70 mt-0.5">
-              Android APK · {release.version} · Direct Build
+              {release.version} · Free · Direct Build
             </p>
           </div>
         </div>
 
-        {/* Official Brand Gradient Direct Download Button */}
-        <a
-          href={release.apk}
-          className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-5 sm:mb-3 cursor-pointer"
-        >
-          <Download size={18} strokeWidth={2.4} />
-          <span>Download STRADIO APK (Free)</span>
-        </a>
-        <p className="hidden sm:block font-sans text-[13px] text-center text-[#171918]/75 mb-5">
-          On a computer? Open this page on your Android phone to install.
-        </p>
+        {/* One download button per phone. The guide below follows the last one used. */}
+        <div className="grid grid-cols-2 gap-3 mb-3">
+          {Object.entries(PHONES).map(([key, { label, file }]) => (
+            <a
+              key={key}
+              href={release[file]}
+              onClick={() => setPhone(key)}
+              aria-label={`Download for ${label}`}
+              className={`${
+                key === phone ? 'stradio-gradient-pill' : 'bg-[#15151F] hover:bg-[#15151F]/90 active:scale-[0.97] transition-[transform,background-color] duration-150'
+              } py-3.5 px-2 whitespace-nowrap rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2 cursor-pointer`}
+            >
+              <Download size={18} strokeWidth={2.4} />
+              <span>{label}</span>
+            </a>
+          ))}
+        </div>
+        <p className="font-sans text-[13px] text-center text-[#171918]/75 mb-4">{guide.where}</p>
 
-        {/* Android Sideloading Walkthrough */}
-        <div className="bg-white/80 rounded-2xl p-4 sm:p-5 border border-[#BCBDB4]/40 mb-6">
+        <div className="bg-white/80 rounded-2xl p-4 sm:p-5 border border-[#BCBDB4]/40 mb-5" aria-live="polite">
           <div className="flex items-center gap-2 mb-3">
             <ShieldAlert size={16} className="text-[#BA617B]" />
             <h4 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[#15151F]/85">
-              Android Sideloading Guide
+              {guide.title}
             </h4>
           </div>
 
-          <div className="space-y-3 font-sans text-[13px] leading-[1.45] text-[#171918]/85">
-            <div className="flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
-                1
-              </span>
-              <p>
-                When Chrome shows <strong className="text-[#15151F]">"File might be harmful"</strong>, tap{' '}
-                <strong className="text-[#BA617B]">"Download anyway"</strong>.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
-                2
-              </span>
-              <p>
-                Open the downloaded APK → Tap <strong className="text-[#15151F]">"Settings"</strong> when the security prompt appears.
-              </p>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
-                3
-              </span>
-              <p>
-                Toggle on <strong className="text-[#15151F]">"Allow from this source"</strong> → Tap <strong className="text-[#BA617B]">"Install"</strong>.
-              </p>
-            </div>
-          </div>
+          <ol className="space-y-3 font-sans text-[13px] leading-[1.45] text-[#171918]/85">
+            {guide.steps.map((step, index) => (
+              <li key={index} className="flex items-start gap-3">
+                <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
+                  {index + 1}
+                </span>
+                <p>{step}</p>
+              </li>
+            ))}
+          </ol>
         </div>
 
         {/* Modal Footer Note */}
         <p className="font-sans text-[12px] text-center text-[#171918]/70">
-          Works on Android 8.0 and newer. Older 32-bit phone?{' '}
-          <a href={release.apkOldPhones} className="font-semibold text-[#15151F] underline underline-offset-2">
-            Use this file
-          </a>
+          {phone === 'android' ? (
+            <>
+              Works on Android 8.0 and newer. Older 32-bit phone?{' '}
+              <a href={release.apkOldPhones} className={LINK}>
+                Use this file
+              </a>
+            </>
+          ) : (
+            'Test version for iOS 15 and newer. Lasts 7 days per install.'
+          )}
         </p>
-        {release.iphone && (
-          <p className="font-sans text-[12px] text-center text-[#171918]/70 mt-1.5">
-            iPhone test version:{' '}
-            <a href={release.iphone} className="font-semibold text-[#15151F] underline underline-offset-2">
-              get the file
-            </a>
-            {' · '}
-            <a
-              href="https://github.com/dandy63609/stradio_app/blob/main/docs/IOS.md#install"
-              target="_blank"
-              rel="noreferrer"
-              className="font-semibold text-[#15151F] underline underline-offset-2"
-            >
-              how to install
-            </a>
-          </p>
-        )}
       </div>
     </div>
   );

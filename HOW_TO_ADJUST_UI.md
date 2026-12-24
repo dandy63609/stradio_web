@@ -157,6 +157,6 @@ Any time you save a file, the browser updates instantly!
 
 ## After a new app release
 
-Nothing to do. The site asks GitHub for the newest release each time someone opens it, so the download links and the version text follow by themselves. An iPhone line appears once a release has an iPhone file.
+Nothing to do. The site asks GitHub for the newest release each time someone opens it, so the download links and the version text follow by themselves. The iPhone file comes some minutes later than the Android files. Until then the button offers the one from `VERSION`.
 
 `VERSION` in `src/lib/release.js` is only the backup for when GitHub does not answer. Update it now and then.

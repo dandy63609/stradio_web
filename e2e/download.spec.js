@@ -10,11 +10,16 @@ const release = (version, endings) => ({
 
 async function openDownload(page, answer) {
   await page.route(LATEST, (route) => (answer ? route.fulfill({ json: answer }) : route.abort()));
+  const downloads = [];
+  await page.route(`${FILES}**`, (route) => {
+    downloads.push(route.request().url().split('-').pop());
+    return route.fulfill({ body: 'app', headers: { 'content-disposition': 'attachment; filename=app' } });
+  });
   await page.goto('/?scroll=1');
   await page.getByRole('button', { name: /Download App|Get the App/ }).locator('visible=true').first().click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  return { dialog, button: dialog.getByRole('link', { name: 'Download STRADIO APK (Free)' }) };
+  return { dialog, downloads, button: dialog.getByRole('link', { name: 'Download for Android' }) };
 }
 
 test.describe('The download window offers the newest release', () => {
@@ -25,14 +30,25 @@ test.describe('The download window offers the newest release', () => {
     );
     await expect(dialog).toContainText('v9.9.9');
     await expect(button).toHaveAttribute('href', `${FILES}v9.9.9/stradio-v9.9.9-arm64-v8a.apk`);
+    // The phone project visits as an iPhone, which starts with the iPhone guide
+    await button.click();
     await expect(dialog.getByRole('link', { name: 'Use this file' })).toHaveAttribute('href', /v9\.9\.9-armeabi-v7a\.apk$/);
-    await expect(dialog.getByRole('link', { name: 'get the file' })).toHaveAttribute('href', /v9\.9\.9-ios-unsigned\.ipa$/);
+    await expect(dialog.getByRole('link', { name: 'Download for iPhone' })).toHaveAttribute('href', /v9\.9\.9-ios-unsigned\.ipa$/);
   });
 
-  test('No iPhone line without an iPhone file', async ({ page }) => {
+  test('The last iPhone file until the new one is ready', async ({ page }) => {
     const { dialog } = await openDownload(page, release('v9.9.9', ['arm64-v8a.apk', 'armeabi-v7a.apk']));
     await expect(dialog).toContainText('v9.9.9');
-    await expect(dialog).not.toContainText('iPhone');
+    await expect(dialog.getByRole('link', { name: 'Download for iPhone' })).toHaveAttribute('href', /v0\.[\d.]+-ios-unsigned\.ipa$/);
+  });
+
+  test('The guide follows the button', async ({ page }) => {
+    const { dialog, button, downloads } = await openDownload(page, null);
+    await dialog.getByRole('link', { name: 'Download for iPhone' }).click();
+    await expect(dialog).toContainText('iPhone Install Guide');
+    await button.click();
+    await expect(dialog).toContainText('Android Sideloading Guide');
+    await expect.poll(() => downloads).toEqual(['unsigned.ipa', 'v8a.apk']);
   });
 
   for (const [name, answer] of [
