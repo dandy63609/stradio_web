@@ -283,6 +283,9 @@ function LiveRun({ live }) {
         <path ref={set("violet")} d="M0 90H360" stroke="url(#run-violet)" strokeWidth="2.2" strokeLinecap="round" />
         <path ref={set("coral")} d="M0 90H360" stroke="url(#run-coral)" strokeWidth="3" strokeLinecap="round" />
       </svg>
+      {/* On top of the wave, so it doesn't cross the text */}
+      <span className="absolute left-[67px] top-[404px] leading-[16px] bg-[#F5F0E8] text-[9.5px] font-medium text-[#625D72]">270°</span>
+      <span className="absolute right-[67px] top-[404px] leading-[16px] bg-[#F5F0E8] text-[9.5px] font-medium text-[#625D72]">90°</span>
       <span ref={set("ripple")} className="absolute left-[179px] top-[396px] w-[32px] h-[32px] rounded-full border-2 border-[#FC745D]/70" style={{ opacity: 0 }} />
       <span ref={set("node")} className="absolute left-[190px] top-[407px] w-[10px] h-[10px] rounded-full bg-[#FC745D] shadow-[0_0_8px_rgba(252,116,93,0.45)]" />
       <span className="absolute left-1/2 -translate-x-1/2 top-[608px] h-[24px] px-3 rounded-full bg-[#FAF7F2]/85 border border-[#DFD9CE] flex items-center gap-1.5 text-[9.5px] font-medium tracking-[0.5px] text-[#625D72] whitespace-nowrap">

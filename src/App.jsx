@@ -10,6 +10,7 @@ import StepExplained from "./sections/StepExplained";
 import ClosingFooter from "./sections/ClosingFooter";
 import AudioVibePlayer from "./components/AudioVibePlayer";
 import DownloadModal from "./components/DownloadModal";
+import { VERSION } from "./lib/release";
 
 // Analytics is loaded separately, and only when a real key is configured
 let posthog = null;
@@ -42,7 +43,7 @@ export default function App() {
       if (posthog?.__loaded) {
         posthog.capture("apk_download_clicked", {
           source,
-          version: "v0.1.0-alpha",
+          version: VERSION,
         });
       }
     } catch {

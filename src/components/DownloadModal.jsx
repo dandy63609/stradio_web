@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
-
-// Set at build time by vite.config.js: true once public/stradio.apk is a real APK
-const APK_READY = __APK_READY__;
+import { APK, APK_OLD_PHONES, VERSION } from '../lib/release';
 
 export default function DownloadModal({ isOpen, onClose, lenisRef }) {
   const [shouldRender, setShouldRender] = useState(isOpen);
@@ -162,15 +160,6 @@ export default function DownloadModal({ isOpen, onClose, lenisRef }) {
 
   if (!shouldRender) return null;
 
-  const triggerDownload = () => {
-    const link = document.createElement('a');
-    link.href = '/stradio.apk';
-    link.download = 'stradio-v0.1.0-alpha.apk';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#15151F]/40 backdrop-blur-md transition-opacity motion-reduce:transition-opacity"
@@ -236,21 +225,19 @@ export default function DownloadModal({ isOpen, onClose, lenisRef }) {
               </span>
             </div>
             <p className="font-sans text-xs text-[#171918]/70 mt-0.5">
-              Android APK · v0.1.0-alpha · Direct Build
+              Android APK · {VERSION} · Direct Build
             </p>
           </div>
         </div>
 
         {/* Official Brand Gradient Direct Download Button */}
-        <button
-          type="button"
-          onClick={triggerDownload}
-          disabled={!APK_READY}
-          className="stradio-gradient-pill disabled:grayscale disabled:opacity-70 disabled:pointer-events-none w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-5 sm:mb-3 cursor-pointer"
+        <a
+          href={APK}
+          className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-5 sm:mb-3 cursor-pointer"
         >
           <Download size={18} strokeWidth={2.4} />
-          <span>{APK_READY ? 'Download STRADIO APK (Free)' : 'Test build coming soon'}</span>
-        </button>
+          <span>Download STRADIO APK (Free)</span>
+        </a>
         <p className="hidden sm:block font-sans text-[13px] text-center text-[#171918]/75 mb-5">
           On a computer? Open this page on your Android phone to install.
         </p>
@@ -297,7 +284,10 @@ export default function DownloadModal({ isOpen, onClose, lenisRef }) {
 
         {/* Modal Footer Note */}
         <p className="font-sans text-[12px] text-center text-[#171918]/70">
-          Requires Android 10+ with accelerometer and step sensor hardware.
+          Works on Android 8.0 and newer. Older 32-bit phone?{' '}
+          <a href={APK_OLD_PHONES} className="font-semibold text-[#15151F] underline underline-offset-2">
+            Use this file
+          </a>
         </p>
       </div>
     </div>

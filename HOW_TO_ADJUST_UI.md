@@ -152,3 +152,8 @@ Open your browser at:
 * Jump straight to settled frame (100% scroll): `http://localhost:5173/?scroll=1`
 
 Any time you save a file, the browser updates instantly!
+
+## After a new app release
+
+1. Wait until the release on GitHub has its two `.apk` files.
+2. Change `VERSION` in `src/lib/release.js`. The download button and the version text follow it.
