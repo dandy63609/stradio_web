@@ -26,3 +26,7 @@ dist-ssr
 # Playwright test outputs
 test-results/
 playwright-report/
+
+# Cloudflare build output
+.cloudflare
+.wrangler

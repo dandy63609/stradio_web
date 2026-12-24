@@ -1,0 +1,10 @@
+# Files kept in the project but not used by the site, so they are not uploaded
+.assetsignore
+/stradio.apk
+/audio/full-beat.wav
+/audio/vibe-track.m4a
+/assets/images/custom_design_footer.png
+/assets/images/custom_design_footer_original.png
+/assets/images/figma/new_ribbon.png
+/assets/images/figma/figma_ribbon_artwork.png
+/assets/images/figma/raw_runner_1.png
