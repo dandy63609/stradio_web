@@ -38,12 +38,12 @@ body {
   background-color: #F5F5F7;
   color: #15151F;
   touch-action: pan-y;
-  overflow-x: hidden;
+  overflow-x: clip; /* not hidden: that breaks the sticky hero while the download window is open */
 }
 
 /* Official Brand Gradient Accent Pill */
 .stradio-gradient-pill {
-  background: linear-gradient(90deg, #DE857A 0%, #8652A4 100%);
+  background: linear-gradient(90deg, #B4505F 0%, #7A4698 100%);
   color: #FAF8F5;
   box-shadow: 0 8px 24px -4px rgba(222, 133, 122, 0.35);
   transition: transform var(--duration-press) var(--ease-out);

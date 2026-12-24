@@ -30,7 +30,7 @@ Before writing or modifying any UI, CSS, or animation code in `stradio_web`, you
 ## 3. Non-Negotiable Guardrails
 
 1. **Warm Studio Aesthetic:** Strictly use `#FAF8F5` (`#F8F0E6`) studio cyclorama tone. Zero pitch-black dark mode, zero muddy gradients.
-2. **Authentic Cinematography (No AI Slop / No Sci-Fi VFX):** Never add glowing vein overlays, synthetic lasers, or game-loading HUD clutter. Use only the natural athletic runner footage and brand graphic language.
+2. **Authentic Cinematography (No AI Slop / No Sci-Fi VFX):** Never add glowing vein overlays, synthetic lasers, or game-loading HUD clutter. Use only the natural athletic runner footage and brand graphic language. **Approved exception (Dandy, 2026-12-24):** the Legend-skin style energy on the runner's lower legs in the last frame (`src/animations/LegEnergy.jsx`). On phones also the type and thin lines that follow the outline of his legs (`src/animations/LegGrooves.jsx`). Brand colours only. Keep the headline plain, and never stretch its letters. No wave or ribbon in the hero: Dandy removed it because it was too crowded.
 3. **Zero-Lag Scrollytelling:** Scroll drives the 36-frame WebP stride sequence via 1:1 direct manipulation (`requestAnimationFrame`) with zero video seeking latency.
 4. **Spring Physics (`/apple-design`):** All sheets and modals use critically damped springs (`damping: 1.0, response: 0.35`) and 1:1 touch/pointer tracking.
 
@@ -46,5 +46,8 @@ When Dandy gives a brief or shorthand debug request (e.g. *"fix first frame"*, *
    - **Phase 0 (0% Scroll / First Frame):** Only runner visible, centered, subtle scroll cue. All UI hidden.
    - **Phase 1 (1% – 79% Scroll):** Runner scrubs stride frames 1 to 48 while gliding to its settled corridor.
    - **Phase 2 (80% – 100% Scroll / Settled Frame):** Runner locks at footstrike; full Figma UI cascades in.
+   - **Phase 3 (Bridge + Section 2):** One continuous shot on the same pinned stage. The words leave, he starts running, and a phone with the app's real screens comes in (`RunDemo.jsx`). On phones he runs out of the picture. Never give section 2 its own runner, background or hard edge.
+   - **Section 3 (`StepExplained.jsx`):** runs the app's own step detector. Keep `src/lib/stepDetector.js` equal to the app's Dart version, and only claim what the app really does.
+   - **"not backed by YC" pill:** above the desktop headline and bottom centre on phones. Do not move, restyle or reword it.
 3. **Present the Deconstructed State Matrix for 1-Word Confirmation (`"Confirm"`) before writing code.**
 4. **Run Playwright Visual Tests (`npm run test:visual`) after every change to produce screenshot evidence.**

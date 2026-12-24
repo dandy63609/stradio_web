@@ -1,7 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
 
-export default function DownloadModal({ isOpen, onClose }) {
+// Set at build time by vite.config.js: true once public/stradio.apk is a real APK
+const APK_READY = __APK_READY__;
+
+export default function DownloadModal({ isOpen, onClose, lenisRef }) {
   const [shouldRender, setShouldRender] = useState(isOpen);
   const [isVisible, setIsVisible] = useState(false);
   const sheetRef = useRef(null);
@@ -63,6 +66,40 @@ export default function DownloadModal({ isOpen, onClose }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  // While open: move focus inside, keep Tab inside, freeze the page, then restore focus
+  useEffect(() => {
+    if (!isOpen) return;
+    const opener = document.activeElement;
+    const lenis = lenisRef?.current;
+    const previousOverflow = document.documentElement.style.overflow;
+    lenis?.stop();
+    document.documentElement.style.overflow = 'hidden';
+    sheetRef.current?.focus({ preventScroll: true });
+
+    const trapTab = (e) => {
+      if (e.key !== 'Tab' || !sheetRef.current) return;
+      const items = sheetRef.current.querySelectorAll('button:not([disabled]), a[href]');
+      const first = items[0];
+      const last = items[items.length - 1];
+      const current = document.activeElement;
+      if (e.shiftKey && (current === first || current === sheetRef.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && current === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', trapTab);
+
+    return () => {
+      window.removeEventListener('keydown', trapTab);
+      document.documentElement.style.overflow = previousOverflow;
+      lenis?.start();
+      opener?.focus?.({ preventScroll: true });
+    };
+  }, [isOpen, lenisRef]);
 
   const handleSheetTransitionEnd = (e) => {
     if (e.target !== sheetRef.current) return;
@@ -147,10 +184,11 @@ export default function DownloadModal({ isOpen, onClose }) {
       <div
         ref={sheetRef}
         role="dialog"
+        tabIndex={-1}
         aria-modal="true"
         aria-labelledby="download-modal-title"
         onTransitionEnd={handleSheetTransitionEnd}
-        className={`relative w-full max-w-lg p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 rounded-t-[28px] sm:rounded-[28px] bg-[#F5F5F7] border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden transition-[transform,opacity] ease-[var(--ease-drawer,cubic-bezier(0.32,0.72,0,1))] sm:ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] motion-reduce:duration-150 ${
+        className={`relative outline-none w-full max-w-lg p-6 sm:p-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8 rounded-t-[28px] sm:rounded-[28px] bg-[#F5F5F7] border border-[#BCBDB4]/50 text-[#15151F] shadow-[0_24px_64px_rgba(0,0,0,0.18)] overflow-hidden transition-[transform,opacity] ease-[var(--ease-drawer,cubic-bezier(0.32,0.72,0,1))] sm:ease-[var(--ease-out,cubic-bezier(0.23,1,0.32,1))] motion-reduce:duration-150 ${
           isVisible
             ? 'opacity-100 translate-y-0 sm:scale-100 duration-[280ms] sm:duration-[250ms]'
             : 'opacity-0 translate-y-full sm:translate-y-2 sm:scale-[0.95] motion-reduce:translate-y-0 motion-reduce:scale-100 duration-[200ms] sm:duration-[180ms]'
@@ -207,11 +245,15 @@ export default function DownloadModal({ isOpen, onClose }) {
         <button
           type="button"
           onClick={triggerDownload}
-          className="stradio-gradient-pill w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-6 cursor-pointer"
+          disabled={!APK_READY}
+          className="stradio-gradient-pill disabled:grayscale disabled:opacity-70 disabled:pointer-events-none w-full py-3.5 px-6 rounded-[100px] font-sans font-semibold text-sm tracking-[0.01em] text-[#F5F5F7] flex items-center justify-center gap-2.5 mb-5 sm:mb-3 cursor-pointer"
         >
           <Download size={18} strokeWidth={2.4} />
-          <span>Download STRADIO APK (Free)</span>
+          <span>{APK_READY ? 'Download STRADIO APK (Free)' : 'Test build coming soon'}</span>
         </button>
+        <p className="hidden sm:block font-sans text-[13px] text-center text-[#171918]/75 mb-5">
+          On a computer? Open this page on your Android phone to install.
+        </p>
 
         {/* Android Sideloading Walkthrough */}
         <div className="bg-white/80 rounded-2xl p-4 sm:p-5 border border-[#BCBDB4]/40 mb-6">
@@ -222,7 +264,7 @@ export default function DownloadModal({ isOpen, onClose }) {
             </h4>
           </div>
 
-          <div className="space-y-3 font-sans text-xs text-[#171918]/80">
+          <div className="space-y-3 font-sans text-[13px] leading-[1.45] text-[#171918]/85">
             <div className="flex items-start gap-3">
               <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
                 1
@@ -254,7 +296,7 @@ export default function DownloadModal({ isOpen, onClose }) {
         </div>
 
         {/* Modal Footer Note */}
-        <p className="font-sans text-[11px] text-center text-[#171918]/50">
+        <p className="font-sans text-[12px] text-center text-[#171918]/70">
           Requires Android 10+ with accelerometer and step sensor hardware.
         </p>
       </div>

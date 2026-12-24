@@ -14,7 +14,7 @@
 
   /* Official Brand Gradients */
   --gradient-brand-accent: linear-gradient(90deg, #DE857A 0%, #A273AF 100%);
-  --gradient-cta-pill: linear-gradient(90deg, #DE857A 0%, #8652A4 100%);
+  --gradient-cta-pill: linear-gradient(90deg, #B4505F 0%, #7A4698 100%);
   --gradient-card-border-01: linear-gradient(180deg, #BA617B 0%, #211D36 100%);
   --gradient-card-border-02: linear-gradient(180deg, #8652A4 0%, #211D36 100%);
 
@@ -46,7 +46,21 @@
   animation: floatIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
+/* The lines around his legs: a soft beat that travels outwards */
+.leg-groove {
+  animation: legGroove 2.6s ease-in-out infinite;
+}
+
+@keyframes legGroove {
+  0%, 60%, 100% { stroke-opacity: 0.62; }
+  25% { stroke-opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .leg-groove {
+    animation: none;
+  }
+
   .animate-float-indicator {
     animation: none;
     opacity: 0.75;

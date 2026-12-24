@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import posthog from "posthog-js";
+import React, { useCallback, useState, useEffect } from "react";
 
 // Custom Hooks
 import { useLenisScroll } from "./hooks/useLenisScroll";
@@ -7,32 +6,40 @@ import { useLenisScroll } from "./hooks/useLenisScroll";
 // Components & Sections
 import Navbar from "./components/Navbar";
 import HeroTransformationSection from "./sections/HeroTransformationSection";
-import MusicSensorSection from "./sections/MusicSensorSection";
+import StepExplained from "./sections/StepExplained";
+import ClosingFooter from "./sections/ClosingFooter";
 import AudioVibePlayer from "./components/AudioVibePlayer";
 import DownloadModal from "./components/DownloadModal";
+
+// Analytics is loaded separately, and only when a real key is configured
+let posthog = null;
 
 export default function App() {
   const lenisRef = useLenisScroll();
   const [isDownloadModalOpen, setIsDownloadModalOpen] = useState(false);
 
   useEffect(() => {
-    try {
-      const phKey = import.meta.env.VITE_POSTHOG_KEY;
-      if (phKey && phKey !== "phc_placeholder") {
+    const phKey = import.meta.env.VITE_POSTHOG_KEY;
+    if (!phKey || phKey === "phc_placeholder") return;
+    import("posthog-js")
+      .then((module) => {
+        posthog = module.default;
         posthog.init(phKey, {
           api_host: "https://us.i.posthog.com",
           person_profiles: "identified_only",
           capture_pageview: true,
         });
-      }
-    } catch {
-      // Ignore analytics init errors in local dev
-    }
+      })
+      .catch(() => {
+        // Ignore analytics load errors
+      });
   }, []);
+
+  const closeDownloadModal = useCallback(() => setIsDownloadModalOpen(false), []);
 
   const handleDownloadClick = (source = "hero_cta") => {
     try {
-      if (posthog.__loaded) {
+      if (posthog?.__loaded) {
         posthog.capture("apk_download_clicked", {
           source,
           version: "v0.1.0-alpha",
@@ -70,9 +77,10 @@ export default function App() {
         {/* Scenes 01 -> 02: Scroll-Scrubbed Runner Transformation + Hero Pitch */}
         <HeroTransformationSection onDownloadClick={handleDownloadClick} />
 
-        {/* Scene 03: Section 2 (Movement-to-Audio Architecture & Sensor Science) */}
-        <MusicSensorSection />
+        {/* How a step becomes a beat */}
+        <StepExplained />
       </main>
+      <ClosingFooter onDownloadClick={handleDownloadClick} />
 
       {/* Ambient 165 BPM Vibe Audio Pill */}
       <AudioVibePlayer />
@@ -80,7 +88,8 @@ export default function App() {
       {/* APK Download & Sideloading Modal */}
       <DownloadModal
         isOpen={isDownloadModalOpen}
-        onClose={() => setIsDownloadModalOpen(false)}
+        onClose={closeDownloadModal}
+        lenisRef={lenisRef}
       />
     </div>
   );

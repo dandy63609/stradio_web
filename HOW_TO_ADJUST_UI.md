@@ -18,29 +18,25 @@ All the runner numbers are right at the very top of the file!
 ---
 
 ### On Mobile (Phone Screen)
-Look at lines 8–16 at the top of `RunnerCanvasScrubber.jsx`:
+The runner and the words are sized together, so the words fill the space he leaves on the right. The numbers are in `src/animations/mobileHeroLayout.js`:
 
-```javascript
-export const MOBILE_RUNNER_CONFIG = {
-  FIRST_FRAME_SIZE: 1.6, // Size at 0% scroll
-  FIRST_FRAME_Y: 0,      // Pixels from top at 0% scroll
-  LAST_FRAME_SIZE: 1.3,  // Runner size at end (100% scroll / SETTLED)
-  LAST_FRAME_X: -20,     // Horizontal offset (negative moves left, positive moves right)
-  LAST_FRAME_Y: -1,      // Vertical offset (negative moves up, positive moves down)
-  HEIGHT_RATIO: 0.65,
-};
-```
+* `EDGE`: space between his shoes and the screen edge.
+* `GAP`: space between him and the words.
+* `WORDS_MIN`: how much of the screen width "Run" and "the" get. Bigger = bigger words, smaller runner.
+* `TOP`: where the words start, below the navbar.
+* `TEXT_BLOCK`: height kept under "Vibe." It also sets the runner's size, so leave it unless you want him to change.
 
-* **Move the runner LEFT or RIGHT at the end:**
-  Change `LAST_FRAME_X`:
-  * Want it further to the **right**? Increase to `-10`, `10`, or `30`.
-  * Want it further to the **left**? Decrease to `-30`, `-50`, or `-80`.
-* **Move the runner UP or DOWN at the end:**
-  Change `LAST_FRAME_Y`:
-  * Want it **lower down**? Increase to `10`, `30`, or `50`.
-  * Want it **higher up**? Decrease to `-10`, `-20`, or `-40`.
-* **Runner size at the end:**
-  Change `LAST_FRAME_SIZE` (e.g. `1.1` or `0.9` for smaller legs).
+"Vibe." uses the same letters as "Run the" and fills the width beside his front shoe.
+
+**The type and lines around his legs:** `src/animations/LegGrooves.jsx`. The controls are at the top:
+
+* `TEXT`: the sentence. It repeats along his leg.
+* `TEXT_SIZE` and `TEXT_MIN`: size of the sentence, and the smallest it may get in px.
+* `TEXT_SECONDS`: higher = the sentence travels more slowly.
+* `LINES`: how many lines (`0` = only the sentence, `10` = all).
+* `LINE_WIDTH` and `LINE_STRENGTH`: how thick and how strong they are.
+
+The curves in `src/animations/grooveCurves.js` are traced from the last runner frame. Trace them again if you ever replace it.
 
 ---
 
@@ -52,14 +48,14 @@ export const DESKTOP_RUNNER_CONFIG = {
   FIRST_FRAME_SIZE: 1.5, // Size at 0% scroll
   FIRST_FRAME_Y: 0,      // Pixels from top at 0% scroll
   LAST_FRAME_SIZE: 1.4,  // Runner size at end (100% scroll / SETTLED)
-  LAST_FRAME_X: 290,     // Horizontal offset (290 matches Figma layout)
+  GAP_TO_TEXT: 72,       // Space between the back shoe and the headline
   LAST_FRAME_Y: 0,       // Vertical offset
   HEIGHT_RATIO: 0.72,
   MAX_HEIGHT: 750,
 };
 ```
 
-* **Move runner LEFT / RIGHT on desktop:** Change `LAST_FRAME_X` (e.g. `200` to go further left, `350` to go right).
+* **Move runner LEFT / RIGHT on desktop:** Change `GAP_TO_TEXT` (e.g. `110` moves the runner further left, `40` brings it closer to the text). The runner follows the text at every screen width.
 * **Move runner UP / DOWN on desktop:** Change `LAST_FRAME_Y` (e.g. `20` to go down, `-20` to go up).
 * **Runner size on desktop:** Change `LAST_FRAME_SIZE` (e.g. `1.2` for smaller, `1.5` for larger).
 
@@ -69,127 +65,40 @@ export const DESKTOP_RUNNER_CONFIG = {
 
 Open file: `src/sections/HeroTransformationSection.jsx`
 
-### 📱 On Mobile (Inside `MobileSettledView`, lines 330–360):
+### 📱 On Mobile (Inside `MobileSettledView`):
 
-```jsx
-{/* 1. TITLE: Change mb-[6px] for margin below title */}
-<h1 className="... mb-[6px]">
-  <span className="block">Run the</span>
-  <span className="block">Vibe.</span>
-</h1>
-
-{/* 2. TAGLINE: Change mb-[14px] for margin below tagline */}
-<p className="... mb-[14px]">
-  Movement becomes music.
-</p>
-
-{/* 3. DESCRIPTION BOX / DIV: */}
-{/* Change w-[150px] for box width, and mb-[20px] for margin below the box */}
-<div className="w-[150px] mb-[20px]">
-  <p className="font-sans ... text-[10px] ...">
-    STRADIO is a movement music experience that turns every step
-    into your soundtrack.
-  </p>
-</div>
-
-{/* 4. BUTTON: */}
-<div className="bg-[#0b0c0c] text-white px-1.5 py-1 rounded-[40px] ...">
-  <span className="font-sans font-medium text-[7px] sm:text-[12px]">
-    Get the App
-  </span>
-</div>
-```
-
-* **Margin below Title (between Title and Tagline):**
-  Change `mb-[6px]` (e.g. `mb-[2px]` for very close, or `mb-[12px]` for wide).
-
-* **Margin below Tagline (between Tagline and Description):**
-  Change `mb-[14px]` (e.g. `mb-[8px]` for close, or `mb-[20px]` for wide).
-
-* **Description Box / Div:**
-  * **Box Width:** Change `w-[150px]` (e.g. `w-[130px]` for narrower, `w-[180px]` for wider).
-  * **Margin below Description:** Change `mb-[20px]`.
+* **Headline size:** Worked out for you from the runner's outline. See `WORDS_MIN` in section 1.
+* **Sentence and lines around his legs:** See `LegGrooves.jsx` in section 1.
+* **Line and button below him:** Look for "Group B". Button size is `h-[54px]` and `text-[17px]`. They share the space between his feet and the "not backed by YC" pill. Short phones show the button only.
 
 ---
 
-### 💻 On Desktop (Inside `DesktopSettledView`, lines 165–200):
+### 💻 On Desktop (Inside `DesktopSettledView`):
 
-```jsx
-{/* Main Hero Pitch (Right Column - 1:1 Figma Layout) */}
-<div className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col justify-center px-4 xl:px-8">
-  <div className="ml-auto w-[52%] max-w-[480px] xl:max-w-[560px] flex flex-col gap-2 xl:gap-3.5">
-```
+* **Total width of runner + text:** Change `max-w-[1240px]`.
+* **Move text LEFT or RIGHT:** Change `w-[50%]` (`w-[46%]` = more right, `w-[54%]` = more left). The runner follows.
+* **Headline size:** Change `fontSize: "clamp(64px, min(7.6vw, 13.5vh), 116px)"` (smallest, preferred, largest).
 
-* **Move text LEFT or RIGHT on desktop:**
-  Change `w-[52%]`:
-  * `w-[48%]` moves it **more right**.
-  * `w-[56%]` moves it **more left**.
+### The energy on his legs
 
-* **Headline "Run the Vibe." Font Size (Line 173):**
-  ```jsx
-  text-[54px] xl:text-[68px] 2xl:text-[72px]
-  ```
+Open file: `src/animations/LegEnergy.jsx`. The numbers are at the top:
 
-* **Underline Gradient Bar Size (Line 180):**
-  ```jsx
-  w-[100px] xl:w-[140px] h-[3.5px] xl:h-[4.5px]
-  ```
+* `STRENGTH`: overall strength (`0` = none).
+* `RISE`: how high it climbs off his shoes.
+* `FROM`: where it starts on his body. A lower number reaches higher up his legs.
+* `SPEED` and `IGNITE_SECONDS`: how fast it moves, and how long it takes to light up.
+* `MAX_DPR`: lower to `1` if a phone or laptop feels slow.
 
 ---
 
-## 3. The 3 Feature Cards
+## 3. Section 2: The Phone
 
-Open file: `src/sections/HeroTransformationSection.jsx`
+Open file: `src/sections/RunDemo.jsx`
 
-### 📱 On Mobile (Inside `MobileSettledView`, lines 375–435):
-
-```jsx
-{/* FEATURE CARDS ROW (All 3 cards together) */}
-<div
-  className="relative flex items-center justify-center gap-1.5 sm:gap-4 py-2 mb-[0px]"
-  style={{ transform: "translateY(-100px)" }}
->
-```
-
-* **Move ALL 3 cards UP or DOWN:**
-  Change `translateY(-100px)`:
-  * Want them **higher (UP)**? Use a larger negative number: `translateY(-120px)`.
-  * Want them **lower (DOWN)**? Use a smaller negative number: `translateY(-60px)` or `translateY(0px)`.
-* **Push cards up away from the bottom bar:**
-  Change `mb-[0px]` to `mb-[15px]` or `mb-[30px]`.
-
-#### Move Each Card Individually:
-Each card uses `MobileFeatureCard`:
-```jsx
-<MobileFeatureCard
-  badge="01"
-  title="Step Detection"
-  subtitle="with precision"
-  iconSrc="/assets/images/figma/figma_feature_shoe.svg"
-  bgClass="bg-gradient-to-b from-[#ba617b] to-[#211d36]"
-  badgeBgClass="bg-[#ba617b]"
-  translateY="0px"
-/>
-```
-Change `translateY="0px"` (e.g. `translateY("-10px")` to lift one card up).
-
----
-
-### 💻 On Desktop (Inside `DesktopSettledView`, line 225):
-
-```jsx
-{/* 3 Product Benefits (Desktop) */}
-<div
-  className="flex items-center gap-4 xl:gap-7"
-  style={{ transform: "translateX(400px) translateY(0px)" }}
->
-```
-* **Move Desktop cards LEFT or RIGHT:** Change `translateX(400px)`:
-  * Want them further **RIGHT**? Increase to `450px`.
-  * Want them further **LEFT**? Decrease to `350px` or `250px`.
-* **Move Desktop cards UP or DOWN:** Change `translateY(0px)`:
-  * `translateY(-20px)` moves **UP**.
-  * `translateY(20px)` moves **DOWN**.
+* **Titles and texts:** Edit `STEPS` at the top.
+* **The run in the demo:** `RUN` (time, distance, steps). It must match the share card picture.
+* **App screens:** `public/assets/images/app/` (`start`, `live`, `share`, each 780 x 1688). They come from `stradio_app/docs/mockups/stitch-liquid-glass-preview.html`. Replace them when the app's design changes. The moving numbers on `live` are drawn on top by `LiveRun`.
+* **How long each part lasts while scrolling:** `BRIDGE_START`, `BRIDGE_LENGTH` and `DEMO_LENGTH` at the top of `src/sections/HeroTransformationSection.jsx`. They count in screens.
 
 ---
 
@@ -197,12 +106,11 @@ Change `translateY="0px"` (e.g. `translateY("-10px")` to lift one card up).
 
 Open file: `src/components/Navbar.jsx`
 
-* **Navbar Total Width:** Line 77, change `max-w-[1100px]`.
+* **Navbar Total Width:** Line 77, change `max-w-[1160px]`.
 * **Navbar Height / Thickness:** Line 95, change `py-2 lg:py-2.5`.
 * **Logo Size on Desktop:** Line 117, change `lg:w-[28px] lg:h-[36px]`.
-* **"Download App" Button Size:** Line 159, change `lg:h-[34px] lg:px-5 lg:text-[12px]`.
-* **Navigation Links Font & Gap:** Line 128, change `gap-6 xl:gap-8` and `text-[12px] xl:text-[13px]`.
-* **When the glass appears:** Line 9, `const GLASS_SCROLL_POINT = 1.0;`.
+* **"Download App" Button Size:** Line 159, change `lg:h-[40px] lg:px-5 lg:text-[14px]`.
+* **Navigation Links Font & Gap:** Line 128, change `gap-6 xl:gap-8` and `text-[13px] xl:text-[14px]`.
 * **Space from Top of Screen:** Line 66, change `top-3 sm:top-4`.
 
 ---
@@ -219,35 +127,17 @@ Open file: `src/components/AudioVibePlayer.jsx`
 
 * **💻 On Desktop:** Look at line 70:
   ```jsx
-  <div className="hidden sm:block fixed bottom-6 right-8 z-40">
+  <div className="hidden sm:block fixed bottom-6 right-8 lg:right-auto lg:left-8 z-40">
   ```
 
 ---
 
-## 6. Edge-to-Edge Fluid Wave (Music Sensor Section)
+## 6. "Inside One Step" and the Footer
 
-Open file: `src/sections/MusicSensorSection.jsx`
-
-Look at `EdgeToEdgeFluidWave` (lines 280–295):
-```jsx
-<div
-  className="w-full min-w-full relative flex items-end mt-10 sm:mt-14 pointer-events-none select-none overflow-hidden"
-  style={{ transform: "translateX(0px) translateY(0px)" }}
->
-  <img
-    src="/assets/images/custom_design_footer.png"
-    alt="STRADIO Fluid Wave"
-    className="w-full min-w-full h-auto object-cover object-top block"
-  />
-</div>
-```
-
-* **100% Edge-to-Edge:** Spans the entire screen from 0px on the left to the right edge with zero gap.
-* **Move Up or Down:** Change `translateY(0px)`:
-  * `translateY(-40px)` moves UP.
-  * `translateY(40px)` moves DOWN.
-* **Move Left or Right:** Change `translateX(0px)`.
-* **Space from Content Above:** Change `mt-10 sm:mt-14`.
+* **Texts and paces:** `LANES` and `PACES` at the top of `src/sections/StepExplained.jsx`.
+* **The step detector:** `src/lib/stepDetector.js` is a copy of the app's `lib/algorithms/step_detector.dart`. If you change one, change the other, because the page says it is the app's own.
+* **Sounds:** `src/lib/packAudio.js`. The files are the Breakbeat Fvnky pack from the app.
+* **Footer text and credits:** `src/sections/ClosingFooter.jsx`.
 
 ---
 

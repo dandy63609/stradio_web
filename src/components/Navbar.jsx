@@ -1,34 +1,22 @@
-import React, { useEffect, useRef, useState } from "react";
-
-// ===================================================================
-// GLASS EFFECT SCROLL TRIGGER:
-// 1.0 = Appears right after the last frame (as you scroll into next section)
-// 0.8 = Appears earlier
-// 1.2 = Appears later
-// ===================================================================
-const GLASS_SCROLL_POINT = 1.0;
+import React, { useEffect, useRef } from "react";
 
 const NAV_ITEMS = [
-  { id: "about", label: "ABOUT", type: "scroll", target: "top" },
-  { id: "features", label: "FEATURES", type: "scroll", target: "features" },
-  { id: "community", label: "COMMUNITY", type: "action", actionKey: "navbar_community" },
-  { id: "faq", label: "FAQ", type: "scroll", target: "features" },
+  { id: "about", label: "ABOUT", target: "top" },
+  { id: "features", label: "HOW IT WORKS", target: "features" },
+  { id: "team", label: "TEAM", target: "team" },
 ];
 
 /**
- * Custom hook to drive navbar fade-in via DOM ref and glassmorphism state from scroll position
+ * Custom hook to drive navbar fade-in via DOM ref from scroll position
  */
-function useNavbarScroll(headerRef, glassScrollPoint = GLASS_SCROLL_POINT) {
-  const [hasGlass, setHasGlass] = useState(false);
-
+function useNavbarScroll(headerRef) {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     const handleScroll = () => {
       const y = window.scrollY || document.documentElement.scrollTop;
-      const vh = window.innerHeight || 800;
 
-      // 1. Navbar text & buttons visibility
+      // The whole bar (glass included) fades in together, so links never sit on the runner
       const op = Math.min(1, Math.max(0, (y - 100) / 200));
       if (headerRef.current) {
         headerRef.current.style.opacity = String(op);
@@ -37,10 +25,6 @@ function useNavbarScroll(headerRef, glassScrollPoint = GLASS_SCROLL_POINT) {
           : `translate3d(0, ${(1 - op) * -20}px, 0)`;
         headerRef.current.style.pointerEvents = op > 0.5 ? "auto" : "none";
       }
-
-      // 2. Glassmorphism: only activate AFTER the last frame (scrolling past hero)
-      const isAfterLastFrame = y >= vh * glassScrollPoint;
-      setHasGlass(isAfterLastFrame);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
@@ -51,14 +35,12 @@ function useNavbarScroll(headerRef, glassScrollPoint = GLASS_SCROLL_POINT) {
       window.removeEventListener("scroll", handleScroll);
       mq.removeEventListener("change", handleScroll);
     };
-  }, [headerRef, glassScrollPoint]);
-
-  return { hasGlass };
+  }, [headerRef]);
 }
 
 export default function Navbar({ onDownloadClick, lenisRef }) {
   const headerRef = useRef(null);
-  const { hasGlass } = useNavbarScroll(headerRef, GLASS_SCROLL_POINT);
+  useNavbarScroll(headerRef);
 
   const scrollToSection = (id) => {
     const el = document.getElementById(id);
@@ -78,14 +60,6 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
     }
   };
 
-  const handleNavClick = (item) => {
-    if (item.type === "scroll") {
-      scrollToSection(item.target);
-    } else if (item.type === "action") {
-      onDownloadClick(item.actionKey);
-    }
-  };
-
   return (
     <header
       ref={headerRef}
@@ -98,19 +72,14 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
       }}
     >
       {/* FLOATING GLASS ISLAND: */}
-      {/* 1. Change max-w-[1100px] for navbar total width */}
+      {/* 1. Change max-w-[1160px] for navbar total width */}
       {/* 2. Change rounded-[18px] for corner roundness */}
-      <div className="relative w-full max-w-[1100px] rounded-[18px] sm:rounded-[22px] pointer-events-auto">
-        {/* Static Frosted Glass Surface (Composite-Only Opacity Fade) */}
+      <div className="relative w-full max-w-[1160px] rounded-[18px] sm:rounded-[22px] pointer-events-auto">
+        {/* Static Frosted Glass Surface  */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 rounded-[inherit] bg-[#F5F5F7]/80 backdrop-blur-[14px] border border-[#BCBDB4]/40 shadow-[0_8px_30px_rgba(0,0,0,0.06)] transition-opacity duration-200 ${
-            hasGlass ? "opacity-100" : "opacity-0"
-          }`}
-          style={{
-            WebkitBackdropFilter: "blur(14px)",
-            transitionTimingFunction: "var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1))",
-          }}
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[#F5F5F7]/85 backdrop-blur-[14px] border border-[#BCBDB4]/40 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
+          style={{ WebkitBackdropFilter: "blur(14px)" }}
         />
 
         {/* NAVBAR INNER CONTENT: */}
@@ -151,14 +120,14 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
 
           {/* Center Desktop Navigation Links (Figma 24:310-313) */}
           {/* Change gap-6 xl:gap-8 for space between links */}
-          {/* Change text-[12px] xl:text-[13px] for link font size */}
+          {/* Change text-[13px] xl:text-[14px] for link font size */}
           <nav className="hidden lg:flex items-center gap-6 xl:gap-8">
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleNavClick(item)}
-                className="font-sans font-medium text-[12px] xl:text-[13px] text-[#171918] tracking-[0.04em] hover:text-[#BA617B] transition-colors cursor-pointer"
+                onClick={() => scrollToSection(item.target)}
+                className="font-sans font-medium text-[13px] xl:text-[14px] text-[#171918] tracking-[0.04em] hover:text-[#BA617B] transition-colors cursor-pointer"
               >
                 {item.label}
               </button>
@@ -167,11 +136,11 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
 
           {/* Right Action: Download App Pill */}
           <div className="flex items-center gap-3">
-            {/* BUTTON SIZE: change lg:h-[34px] lg:px-5 lg:text-[12px] for desktop */}
+            {/* BUTTON SIZE: change lg:h-[40px] lg:px-5 lg:text-[14px] */}
             <button
               type="button"
               onClick={() => onDownloadClick("navbar_cta")}
-              className="h-[30px] sm:h-[35px] lg:h-[34px] px-3.5 sm:px-3 lg:px-5 rounded-[100px] bg-[#15151F] text-[#F5F5F7] border-[1.5px] border-[#c2959d]/80 text-[10px] sm:text-[14px] lg:text-[12px] font-sans font-semibold tracking-[0.01em] transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] cursor-pointer shadow-sm"
+              className="h-[36px] lg:h-[40px] px-4 lg:px-5 rounded-[100px] bg-[#15151F] text-[#F5F5F7] border-[1.5px] border-[#c2959d]/80 text-[13px] lg:text-[14px] font-sans font-semibold tracking-[0.01em] transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] cursor-pointer shadow-sm"
             >
               Download App
             </button>

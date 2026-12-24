@@ -1,9 +1,13 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import RunnerCanvasScrubber from "../animations/RunnerCanvasScrubber";
-import LegendFlameBar from "../animations/LegendFlameBar";
-import { rangeProgress } from "../hooks/useScrollProgress";
+import RunnerCanvasScrubber, { MOBILE_RUNNER_CONFIG, getDesktopPlace } from "../animations/RunnerCanvasScrubber";
+import LegEnergy from "../animations/LegEnergy";
+import LegGrooves from "../animations/LegGrooves";
+import { bottomSpace, fitMobileHero, measureWords, placeAroundLegs } from "../animations/mobileHeroLayout";
+import NotBackedByYC from "../components/NotBackedByYC";
+import RunDemo from "./RunDemo";
+import { clamp, rangeProgress } from "../hooks/useScrollProgress";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -26,6 +30,68 @@ function useIsDesktop() {
   return isDesktop;
 }
 
+// The stage stays pinned while the page scrolls this far, in screens:
+//   0 -> 1          first page (runner scrubs, words arrive)
+//   1 -> 1.15       first page rests
+//   1.15 -> 1.8     the words leave, he starts running, the phone comes in
+//   1.8 -> 4.5      section 2: one run, in three parts
+const BRIDGE_START = 1.15;
+const BRIDGE_LENGTH = 0.65;
+const DEMO_LENGTH = 2.7;
+const STAGE_SCREENS = BRIDGE_START + BRIDGE_LENGTH + DEMO_LENGTH;
+
+/**
+ * Desktop: where he stands in the last frame, for the energy on his legs
+ */
+function useDesktopPlace(textRef, enabled) {
+  const [place, setPlace] = useState(null);
+  useLayoutEffect(() => {
+    if (!enabled) return undefined;
+    const update = () => {
+      const stage = textRef.current?.closest("[data-stage]");
+      if (!stage) return;
+      setPlace(getDesktopPlace(stage.clientWidth, window.innerHeight, textRef.current.getBoundingClientRect().left));
+    };
+    update();
+    document.fonts?.ready.then(update);
+    window.addEventListener("resize", update);
+    return () => window.removeEventListener("resize", update);
+  }, [textRef, enabled]);
+  return place;
+}
+
+/**
+ * Works out the phone layout again whenever the screen or the font changes
+ */
+function useMobileHeroLayout(viewRef, enabled) {
+  const [layout, setLayout] = useState(null);
+
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!enabled || !view) return undefined;
+    let active = true;
+    const update = () => {
+      if (!active || !view.clientWidth) return;
+      const family = getComputedStyle(view).getPropertyValue("--font-display") || "Inter, sans-serif";
+      const { clientWidth, clientHeight } = view;
+      const bottom = clientHeight - bottomSpace(clientWidth, clientHeight);
+      const words = measureWords(family);
+      const page1 = fitMobileHero(clientWidth, bottom, words);
+      setLayout({ ...placeAroundLegs(clientWidth, bottom, page1, words), dy: MOBILE_RUNNER_CONFIG.LAST_FRAME_Y });
+    };
+    update();
+    document.fonts?.ready.then(update);
+    const observer = new ResizeObserver(update);
+    observer.observe(view);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [viewRef, enabled]);
+
+  return layout;
+}
+
 export default function HeroTransformationSection({ onDownloadClick }) {
   const containerRef = useRef(null);
   const indicatorRef = useRef(null);
@@ -34,18 +100,26 @@ export default function HeroTransformationSection({ onDownloadClick }) {
   const mobileViewRef = useRef(null);
   const desktopGroupARef = useRef(null);
   const desktopGroupBRef = useRef(null);
-  const desktopGroupCRef = useRef(null);
-  const mobileGroupARef = useRef(null);
   const mobileGroupBRef = useRef(null);
   const mobileGroupCRef = useRef(null);
   const scrubberRef = useRef(null);
-  const flameBarRef = useRef(null);
+  const desktopTextRef = useRef(null);
+  const mobileWordsRef = useRef(null);
+  const runnerRef = useRef(null);
+  const energyRef = useRef(null);
+  const demoRef = useRef(null);
+  const applyRef = useRef(null);
   const reducedMotionRef = useRef(
     typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 
   const isDesktop = useIsDesktop();
+  const isDesktopRef = useRef(isDesktop);
+  isDesktopRef.current = isDesktop;
+  const mobileLayout = useMobileHeroLayout(mobileViewRef, !isDesktop);
+  const desktopPlace = useDesktopPlace(desktopTextRef, isDesktop);
+
   const isInitialSettled =
     typeof window !== "undefined" &&
     (new URLSearchParams(window.location.search).get("scroll") === "1" ||
@@ -67,8 +141,11 @@ export default function HeroTransformationSection({ onDownloadClick }) {
         : `translate3d(0, ${(1 - t) * yOffset}px, 0)`;
     };
 
-    const applyHeroProgress = (p) => {
-      currentProgress = p;
+    // travel: how many screens the pinned stage has been scrolled
+    const applyHeroProgress = (travel) => {
+      currentProgress = travel;
+      const p = Math.min(1, travel);
+      const q = clamp((travel - BRIDGE_START) / BRIDGE_LENGTH);
       const reduce = reducedMotionRef.current;
 
       // Frame scrubber completes all 48 frames smoothly across scroll
@@ -88,9 +165,17 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       const tB = rangeProgress(p, 0.55, 0.76, false);
       const tC = rangeProgress(p, 0.6, 0.8, false);
       const isSettled = p >= 0.8;
+      const leaving = 1 - clamp(q / 0.35); // the first page makes room for the phone
 
-      scrubberRef.current?.draw(frameP, rEase);
-      flameBarRef.current?.setVisible(p >= 0.48);
+      demoRef.current?.draw(q, clamp((travel - BRIDGE_START - BRIDGE_LENGTH) / DEMO_LENGTH) * 3);
+      if (q <= 0.03) scrubberRef.current?.draw(frameP, rEase); // after that he runs by himself
+      // The energy needs him to stand exactly in the last frame
+      energyRef.current?.draw(p >= 0.86 ? 1 - clamp(q / 0.03) : 0);
+      // Phones: he runs on, out of the picture, and the phone takes his place
+      if (runnerRef.current) {
+        const away = isDesktopRef.current ? 0 : clamp((q - 0.04) / 0.6);
+        runnerRef.current.style.transform = `translate3d(${-105 * away * away}%, 0, 0)`;
+      }
 
       if (indicatorRef.current) {
         indicatorRef.current.style.opacity = String(indicatorOpacity);
@@ -107,22 +192,26 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       if (desktopViewRef.current) {
         desktopViewRef.current.style.opacity = uiProgress > 0 ? "1" : "0";
         desktopViewRef.current.style.transform = "none";
-        desktopViewRef.current.style.pointerEvents = isSettled ? "auto" : "none";
+        desktopViewRef.current.style.pointerEvents = isSettled && q < 0.2 ? "auto" : "none";
+        desktopViewRef.current.style.visibility = leaving > 0 ? "visible" : "hidden";
       }
 
-      applyGroupStyle(desktopGroupARef.current, tA, 18, reduce);
-      applyGroupStyle(desktopGroupBRef.current, tB, 18, reduce);
-      applyGroupStyle(desktopGroupCRef.current, tC, 16, reduce);
+      applyGroupStyle(desktopGroupARef.current, tA * leaving, 18, reduce);
+      applyGroupStyle(desktopGroupBRef.current, tB * leaving, 18, reduce);
 
       if (mobileViewRef.current) {
         mobileViewRef.current.style.opacity = uiProgress > 0 ? "1" : "0";
         mobileViewRef.current.style.transform = "none";
-        mobileViewRef.current.style.pointerEvents = isSettled ? "auto" : "none";
+        mobileViewRef.current.style.pointerEvents = isSettled && q < 0.2 ? "auto" : "none";
       }
 
-      applyGroupStyle(mobileGroupARef.current, tA, 18, reduce);
-      applyGroupStyle(mobileGroupBRef.current, tB, 18, reduce);
-      applyGroupStyle(mobileGroupCRef.current, tC, 16, reduce);
+      if (mobileWordsRef.current) {
+        const words = rangeProgress(p, 0.62, 0.84, false) * leaving;
+        mobileWordsRef.current.style.visibility = words > 0 ? "visible" : "hidden";
+        applyGroupStyle(mobileWordsRef.current, words, 14, reduce);
+      }
+      applyGroupStyle(mobileGroupBRef.current, tC * leaving, 18, reduce);
+      applyGroupStyle(mobileGroupCRef.current, tC * leaving, 0, reduce);
     };
 
     const handleMotionChange = (e) => {
@@ -131,6 +220,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
     };
 
     mq.addEventListener("change", handleMotionChange);
+    applyRef.current = () => applyHeroProgress(currentProgress);
     applyHeroProgress(currentProgress);
 
     const trigger = ScrollTrigger.create({
@@ -142,7 +232,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
         if (isInitialSettled && window.scrollY === 0 && self.progress === 0) {
           return;
         }
-        applyHeroProgress(self.progress);
+        applyHeroProgress(self.progress * STAGE_SCREENS);
       },
     });
 
@@ -152,6 +242,11 @@ export default function HeroTransformationSection({ onDownloadClick }) {
     };
   }, [isInitialSettled]);
 
+  // Hand the current scroll position to whatever has just mounted or moved
+  useEffect(() => {
+    applyRef.current?.();
+  }, [isDesktop, mobileLayout, desktopPlace]);
+
   const initialIndicatorOpacity = isInitialSettled ? 0 : 1;
   const initialUiProgress = isInitialSettled ? 1 : 0;
 
@@ -159,10 +254,15 @@ export default function HeroTransformationSection({ onDownloadClick }) {
     <section
       id="top"
       ref={containerRef}
-      className="relative w-full h-[200vh] bg-[#F5F5F7] select-none"
+      className="relative w-full bg-[#F5F5F7] select-none"
+      style={{ height: `${(STAGE_SCREENS + 1) * 100}vh` }}
     >
-      {/* Sticky 100svh Viewport Stage */}
-      <div className="sticky top-0 left-0 w-full h-[100svh] overflow-hidden flex items-center justify-center bg-[#F5F5F7]">
+      {/* Menu link target: the scroll position where section 2 is ready */}
+      <div id="features" className="absolute left-0" style={{ top: `${(BRIDGE_START + BRIDGE_LENGTH + 0.1) * 100}vh` }} />
+
+      {/* Pinned stage. It is as tall as the screen with the address bar hidden (lvh), so nothing shows
+          under it on phones; everything readable is placed within the smaller height (svh) */}
+      <div data-stage className="sticky top-0 left-0 w-full h-[100lvh] overflow-hidden bg-[#F5F5F7]">
         {/* FIRST FRAME (Scroll 0%): Minimalist Scroll Indicator */}
         <ScrollIndicator
           indicatorRef={indicatorRef}
@@ -171,33 +271,48 @@ export default function HeroTransformationSection({ onDownloadClick }) {
         />
 
         {/* RUNNER LAYER: 120fps Canvas Scrubber (48 Frames WebP) */}
-        <div className="absolute inset-0 z-10 pointer-events-none">
+        <div ref={runnerRef} className="absolute inset-x-0 top-0 h-[100svh] z-10 pointer-events-none">
           <RunnerCanvasScrubber
             ref={scrubberRef}
             initialProgress={isInitialSettled ? 1 : 0}
             initialEase={isInitialSettled ? 1 : 0}
             layoutMode={isDesktop ? "desktop" : "mobile"}
+            textRef={isDesktop ? desktopTextRef : null}
+            mobileLayout={mobileLayout}
             className="w-full h-full"
           />
+          <LegEnergy
+            ref={energyRef}
+            place={isDesktop ? desktopPlace : mobileLayout}
+            layoutMode={isDesktop ? "desktop" : "mobile"}
+          />
         </div>
+
+        {/* SECTION 2: same stage, same runner */}
+        <RunDemo ref={demoRef} isDesktop={isDesktop} scrubberRef={scrubberRef} />
 
         {/* LAST FRAME: DESKTOP SETTLED UI */}
         <DesktopSettledView
           viewRef={desktopViewRef}
           groupARef={desktopGroupARef}
           groupBRef={desktopGroupBRef}
-          groupCRef={desktopGroupCRef}
-          flameBarRef={flameBarRef}
-          isDesktop={isDesktop}
+          textRef={desktopTextRef}
           initialUiProgress={initialUiProgress}
           initialIsSettled={isInitialSettled}
           onDownloadClick={onDownloadClick}
         />
 
+        {/* LAST FRAME: MOBILE WORDS (behind the runner) */}
+        <MobileWords
+          wordsRef={mobileWordsRef}
+          layout={mobileLayout}
+          initialIsSettled={isInitialSettled}
+        />
+
         {/* LAST FRAME: MOBILE SETTLED UI */}
         <MobileSettledView
           viewRef={mobileViewRef}
-          groupARef={mobileGroupARef}
+          layout={mobileLayout}
           groupBRef={mobileGroupBRef}
           groupCRef={mobileGroupCRef}
           initialUiProgress={initialUiProgress}
@@ -216,7 +331,7 @@ function ScrollIndicator({ indicatorRef, chevronRef, initialOpacity }) {
   return (
     <div
       ref={indicatorRef}
-      className="absolute bottom-8 sm:bottom-12 z-40 flex flex-col items-center gap-2 pointer-events-none"
+      className="absolute inset-x-0 top-[calc(100svh-90px)] z-40 flex flex-col items-center gap-2 pointer-events-none"
       style={{
         opacity: initialOpacity,
         transform: `translate3d(0, ${(1 - initialOpacity) * 20}px, 0)`,
@@ -244,215 +359,78 @@ function ScrollIndicator({ indicatorRef, chevronRef, initialOpacity }) {
 
 /**
  * Desktop Settled UI View (Screens >= 1024px)
+ * One centred container, one text column. The runner docks itself to the left of
+ * that column (see GAP_TO_TEXT in RunnerCanvasScrubber.jsx).
  */
-/**
- * Official Y Combinator Vector Logo
- */
-function YCLogo({ className = "w-3.5 h-3.5" }) {
-  return (
-    <svg
-      className={`${className} rounded-[3px] shrink-0 shadow-xs`}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <rect width="24" height="24" rx="4" fill="#FF6600" />
-      <path d="M5 4h3l4 8 4-8h3l-5.5 11v5h-3v-5Z" fill="#FFFFFF" />
-    </svg>
-  );
-}
-
 function DesktopSettledView({
   viewRef,
   groupARef,
   groupBRef,
-  groupCRef,
-  flameBarRef,
-  isDesktop,
+  textRef,
   initialUiProgress,
   initialIsSettled,
   onDownloadClick,
 }) {
+  const groupStyle = (offset) => ({
+    opacity: initialUiProgress,
+    transform: `translate3d(0, ${(1 - initialUiProgress) * offset}px, 0)`,
+  });
+
   return (
     <div
       ref={viewRef}
-      className="hidden lg:flex absolute inset-0 z-30 flex-col justify-between p-6 xl:p-10 pointer-events-none"
+      className="hidden lg:block absolute inset-x-0 top-0 h-[100svh] z-[3] pointer-events-none"
       style={{
         opacity: initialUiProgress > 0 ? 1 : 0,
-        transform: "none",
         pointerEvents: initialIsSettled ? "auto" : "none",
       }}
     >
-      {/* Header Spacer (Navbar is fixed at top) */}
-      <div className="h-[50px] xl:h-[60px]" />
-
-      {/* Main Hero Pitch (Right Column - 1:1 Figma Layout) */}
-      <div className="w-full max-w-[1920px] mx-auto flex-1 flex flex-col justify-center px-4 xl:px-8">
-        <div className="ml-auto w-[52%] max-w-[480px] xl:max-w-[560px] flex flex-col gap-2 xl:gap-3.5">
-          {/* Group A: Eyebrow Pill + Headline Lockup */}
-          <div
-            ref={groupARef}
-            className="flex flex-col gap-2 xl:gap-3.5"
-            style={{
-              opacity: initialUiProgress,
-              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
-            }}
-          >
-            {/* Eyebrow Pill: "not backed by YC" (Apple Design Frosted Glass Pill) */}
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_10px_-2px_rgba(21,21,31,0.06)] select-none w-fit">
-              <YCLogo className="w-3.5 h-3.5" />
-              <span className="font-sans font-medium text-[11px] xl:text-[12px] tracking-[0.04em] text-[#15151F]/75">
-                not backed by YC
-              </span>
+      {/* max-w-[1240px] = total width of runner + text. pt-[72px] clears the navbar. */}
+      <div className="w-full max-w-[1240px] h-full mx-auto px-10 pt-[72px] flex items-center">
+        {/* w-[50%] = text column width. Smaller moves the text (and runner) right. */}
+        <div ref={textRef} className="ml-auto w-[50%] flex flex-col">
+          {/* Group A: Headline */}
+          <div ref={groupARef} style={groupStyle(18)}>
+            <div className="relative z-10 mb-3.5">
+              <NotBackedByYC desktop />
             </div>
-
-            {/* Headline Lockup: "Run the" / "Vibe." with Gradient Underline */}
-            <div className="relative">
-              <h1 className="font-display font-black italic text-[#15151F] text-[54px] xl:text-[68px] 2xl:text-[72px] leading-[0.92] tracking-[-0.05em]">
-                <span className="block">Run the</span>
-                <span className="block">Vibe.</span>
-              </h1>
-
-              {/* WebGL2 Procedural Fire & Smooth Legend Aura Bar directly under 'Vibe.' */}
-              <LegendFlameBar
-                ref={flameBarRef}
-                enabled={isDesktop}
-                initialVisible={initialIsSettled}
-              />
-            </div>
+            {/* Headline size follows the screen: min 64px, max 116px */}
+            <h1
+              className="font-display font-black italic text-[#15151F] leading-[0.9] tracking-[-0.05em]"
+              style={{ fontSize: "clamp(64px, min(7.6vw, 13.5vh), 116px)" }}
+            >
+              Run the
+              <br />
+              Vibe.
+            </h1>
           </div>
 
           {/* Group B: Tagline + Description + CTA */}
           <div
             ref={groupBRef}
-            className="flex flex-col gap-2 xl:gap-3.5"
-            style={{
-              opacity: initialUiProgress,
-              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
-            }}
+            className="flex flex-col items-start mt-[clamp(18px,3.4vh,34px)]"
+            style={groupStyle(18)}
           >
-            {/* Tagline */}
-            <p className="font-display font-normal italic text-[#171918] text-[16px] xl:text-[20px] tracking-[-0.03em] leading-tight">
+            <p className="font-display italic text-[#171918] text-[22px] xl:text-[26px] tracking-[-0.03em] leading-tight">
               Movement becomes music.
             </p>
-
-            {/* Description */}
-            <p className="font-sans font-normal text-[#171918]/85 text-[11px] xl:text-[13px] leading-[1.38] max-w-[360px]">
-              STRADIO is a movement-powered music experience that turns every
-              step into your soundtrack.
+            <p className="mt-3 text-[#171918]/80 text-[16px] xl:text-[17px] leading-[1.5] max-w-[440px]">
+              STRADIO is an Android app that plays a beat for every step you
+              run.
             </p>
-
-            {/* Get the App CTA Pill */}
-            <div className="pt-1 xl:pt-2">
-              <button
-                type="button"
-                onClick={() => onDownloadClick("hero_desktop_cta")}
-                className="group inline-flex items-center gap-2.5 bg-[#15151F] text-[#F5F5F7] rounded-[100px] px-5 xl:px-6 py-2 xl:py-2.5 border border-[#15151F] hover:scale-[1.03] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
-              >
-                <span className="font-sans font-medium text-[12px] xl:text-[14px]">
-                  Get the App
-                </span>
-                <img
-                  src="/assets/images/figma/figma_arrow.svg"
-                  alt=""
-                  className="w-3.5 h-3 object-contain transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-1"
-                />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Group C: Bottom Row (3 Benefit Pillars + Registration Markers) */}
-      <div
-        ref={groupCRef}
-        className="w-full max-w-[1920px] mx-auto px-4 xl:px-8 pt-4 pb-2"
-        style={{
-          opacity: initialUiProgress,
-          transform: `translate3d(0, ${(1 - initialUiProgress) * 16}px, 0)`,
-        }}
-      >
-        <div className="flex items-end justify-between gap-8 pb-2">
-          {/* ============================================================== */}
-          {/* 3 Product Benefits (Desktop)                                  */}
-          {/* Change translateX(0px) for LEFT or RIGHT                       */}
-          {/* Change translateY(0px) for UP or DOWN                         */}
-          {/* ============================================================== */}
-          <div
-            className="flex items-center gap-4 xl:gap-7"
-            style={{ transform: "translateX(400px) translateY(0px)" }}
-          >
-            {/* Benefit 1: Step Detection */}
-            <div className="flex flex-col items-center text-center gap-1 w-[100px] xl:w-[120px]">
+            <button
+              type="button"
+              onClick={() => onDownloadClick("hero_desktop_cta")}
+              className="group mt-6 h-[52px] px-7 inline-flex items-center gap-3 rounded-full bg-[#15151F] text-[#F5F5F7] font-semibold text-[16px] shadow-md cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8652A4]"
+            >
+              Get the App
               <img
-                src="/assets/images/figma/figma_desk_symbol_shoe.svg"
-                alt="Step Detection icon"
-                className="w-9 h-8 xl:w-11 xl:h-10 object-contain"
+                src="/assets/images/figma/figma_arrow.svg"
+                alt=""
+                className="w-4 h-3.5 object-contain transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-1"
               />
-              <span className="font-sans font-bold text-[#171918] text-[12px] xl:text-[13px] leading-tight mt-0.5">
-                Step Detection
-              </span>
-              <span className="font-sans font-normal text-[#171918]/75 text-[10px] xl:text-[11px]">
-                with precision
-              </span>
-            </div>
-
-            {/* Divider 1 */}
-            <div
-              className="w-[1.5px] h-[50px] xl:h-[60px] bg-[#BCBDB4]"
-              aria-hidden="true"
-            />
-
-            {/* Benefit 2: Adaptive Music */}
-            <div className="flex flex-col items-center text-center gap-1 w-[100px] xl:w-[120px]">
-              <img
-                src="/assets/images/figma/figma_desk_symbol_wave.svg"
-                alt="Adaptive Music icon"
-                className="w-9 h-8 xl:w-11 xl:h-10 object-contain"
-              />
-              <span className="font-sans font-bold text-[#171918] text-[12px] xl:text-[13px] leading-tight mt-0.5">
-                Adaptive Music
-              </span>
-              <span className="font-sans font-normal text-[#171918]/75 text-[10px] xl:text-[11px]">
-                in real-time
-              </span>
-            </div>
-
-            {/* Divider 2 */}
-            <div
-              className="w-[1.5px] h-[50px] xl:h-[60px] bg-[#BCBDB4]"
-              aria-hidden="true"
-            />
-
-            {/* Benefit 3: Lightweight */}
-            <div className="flex flex-col items-center text-center gap-1 w-[100px] xl:w-[120px]">
-              <img
-                src="/assets/images/figma/figma_desk_symbol_bolt.svg"
-                alt="Lightweight icon"
-                className="w-9 h-8 xl:w-11 xl:h-10 object-contain"
-              />
-              <span className="font-sans font-bold text-[#171918] text-[12px] xl:text-[13px] leading-tight mt-0.5">
-                Lightweight
-              </span>
-              <span className="font-sans font-normal text-[#171918]/75 text-[10px] xl:text-[11px]">
-                and seamless
-              </span>
-            </div>
+            </button>
           </div>
-
-          {/* Right Signature */}
-          <div className="flex items-center gap-3 xl:gap-4">
-            <div
-              className="w-[50px] xl:w-[70px] h-[1.5px] bg-[#BCBDB4]"
-              aria-hidden="true"
-            />
-          </div>
-        </div>
-
-        {/* Bottom Registration Markers & Gradient Hairline */}
-        <div className="relative pt-1.5">
-          <div className="w-full h-[1.5px] bg-gradient-to-r from-[#de857a] via-[#ba617b] to-[#a273af] rounded-[1px]" />
         </div>
       </div>
     </div>
@@ -460,41 +438,39 @@ function DesktopSettledView({
 }
 
 /**
- * Individual reusable feature card for mobile settled state
+ * Mobile words that fill the runner's outline (Screens < 1024px).
+ * Sizes and places come from mobileHeroLayout.js.
  */
-function MobileFeatureCard({
-  badge,
-  title,
-  subtitle,
-  iconSrc,
-  bgClass,
-  badgeBgClass,
-  translateY = "0px",
-}) {
+function MobileWords({ wordsRef, layout, initialIsSettled }) {
   return (
     <div
-      className={`relative w-[100px] sm:w-[130px] h-[115px] sm:h-[135px] rounded-[10px] p-[2px] shadow-lg ${bgClass}`}
-      style={{ transform: `translateY(${translateY})` }}
+      ref={wordsRef}
+      className="lg:hidden absolute inset-x-0 top-0 h-[100svh] z-[3] pointer-events-none text-[#15151F]"
+      style={{ visibility: initialIsSettled ? "visible" : "hidden" }}
     >
-      <div className="w-full h-full bg-[#fafaf7] rounded-[8px] flex flex-col items-center justify-center p-2 text-center">
-        <img
-          src={iconSrc}
-          alt={title}
-          className="w-7 h-7 sm:w-8 sm:h-8 object-contain mb-1"
-        />
-        <span className="font-sans font-semibold text-[10px] sm:text-[11px] text-[#0b0c0c] leading-tight">
-          {title}
-        </span>
-        <span className="font-sans font-normal text-[9px] sm:text-[10px] text-[#0b0c0c]/60">
-          {subtitle}
-        </span>
-      </div>
-      {/* Number Badge */}
-      <div
-        className={`absolute top-1.5 right-1.5 w-4 h-4 rounded-[4px] text-white font-sans font-semibold text-[9px] flex items-center justify-center ${badgeBgClass}`}
-      >
-        {badge}
-      </div>
+      {layout && (
+        <>
+          <h1 aria-label="Run the Vibe." className="font-display font-black italic tracking-[-0.05em] leading-[0.8]">
+            {/* "Run" + "the" beside his shorts */}
+            <span aria-hidden="true" className="absolute right-4 top-[74px] block text-right whitespace-nowrap">
+              <span className="block" style={{ fontSize: layout.run }}>Run</span>
+              <span className="block" style={{ fontSize: layout.the }}>the</span>
+            </span>
+            {/* "Vibe." stands beside his front shoe */}
+            <span
+              aria-hidden="true"
+              className="absolute right-4 -mr-[0.07em] block whitespace-nowrap"
+              style={{ top: layout.vibeTop, fontSize: layout.vibe }}
+            >
+              Vibe.
+            </span>
+          </h1>
+
+          {/* The sentence and the lines follow the outline of his legs */}
+          <p className="sr-only">Movement becomes music.</p>
+          <LegGrooves layout={layout} />
+        </>
+      )}
     </div>
   );
 }
@@ -504,193 +480,59 @@ function MobileFeatureCard({
  */
 function MobileSettledView({
   viewRef,
-  groupARef,
+  layout,
   groupBRef,
   groupCRef,
   initialUiProgress,
   initialIsSettled,
   onDownloadClick,
 }) {
+  const groupStyle = (offset) => ({
+    opacity: initialUiProgress,
+    transform: `translate3d(0, ${(1 - initialUiProgress) * offset}px, 0)`,
+  });
+
   return (
     <div
       ref={viewRef}
-      className="lg:hidden absolute inset-0 z-30 flex flex-col justify-between p-4 sm:p-6 pointer-events-none"
+      className="lg:hidden absolute inset-x-0 top-0 h-[100svh] z-30 pointer-events-none"
       style={{
         opacity: initialUiProgress > 0 ? 1 : 0,
         transform: "none",
         pointerEvents: initialIsSettled ? "auto" : "none",
       }}
     >
-      {/* Top-Right Ribbon Flourish */}
-      <div className="relative w-full h-[40px] pointer-events-none">
-        <img
-          src="/assets/images/figma/pure_top_ribbon.png"
-          alt=""
-          className="absolute -top-4 -right-4 w-[72px] sm:w-[85px] h-auto object-contain pointer-events-none select-none drop-shadow-sm"
-        />
-      </div>
-
-      {/* Right Hero Pitch Block */}
-      <div className="flex-1 flex flex-col justify-start items-end text-right pr-1 pt-3">
-        <div className="flex flex-col items-end">
-          {/* Group A: Headline + Tagline */}
-          <div
-            ref={groupARef}
-            className="flex flex-col items-end"
-            style={{
-              opacity: initialUiProgress,
-              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
-            }}
-          >
-            {/* 1. TITLE: mb-[6px] */}
-            <h1 className="font-display font-black italic text-[#0b0c0c] text-[36px] sm:text-[44px] leading-[0.92] tracking-[-0.05em] mb-[6px]">
-              <span className="block">Run the</span>
-              <span className="block">Vibe.</span>
-            </h1>
-
-            {/* 2. TAGLINE: mb-[14px] */}
-            <p className="font-display font-normal italic text-[#0b0c0c] text-[12px] sm:text-[17px] tracking-[-0.02em] leading-tight mb-[14px]">
-              Movement becomes music.
-            </p>
-          </div>
-
-          {/* Group B: Description Box + Button */}
-          <div
-            ref={groupBRef}
-            className="flex flex-col items-end"
-            style={{
-              opacity: initialUiProgress,
-              transform: `translate3d(0, ${(1 - initialUiProgress) * 18}px, 0)`,
-            }}
-          >
-            {/* 3. DESCRIPTION BOX / DIV: w-[150px] mb-[20px] */}
-            <div className="w-[150px] mb-[20px]">
-              <p className="font-sans font-normal text-[#303030] text-[10px] sm:text-[12px] leading-[1.32]">
-                STRADIO is a movement music experience that turns every step
-                into your soundtrack.
-              </p>
-            </div>
-
-            {/* 4. BUTTON: px-1.5 py-1 text-[7px] */}
-            <div className="pointer-events-auto">
-              <button
-                type="button"
-                onClick={() => onDownloadClick("hero_mobile_cta")}
-                className="bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md"
-              >
-                <div className="bg-[#0b0c0c] text-white px-1.5 py-1 rounded-[40px] flex items-center gap-2">
-                  <span className="font-sans font-medium text-[7px] sm:text-[12px]">
-                    Get the App
-                  </span>
-                  <img
-                    src="/assets/images/figma/figma_arrow.svg"
-                    alt=""
-                    className="w-3.5 h-3 object-contain"
-                  />
-                </div>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Group C: Bottom Floating Cards & Beat Rhythm Connectors */}
-      <div
-        ref={groupCRef}
-        className="w-full pb-2"
-        style={{
-          opacity: initialUiProgress,
-          transform: `translate3d(0, ${(1 - initialUiProgress) * 16}px, 0)`,
-        }}
-      >
-        {/* FEATURE CARDS ROW (All 3 cards together) + YC Badge */}
+      {/* Group B: fills the space between his feet and the "not backed by YC" pill */}
+      <div ref={groupBRef} className="absolute inset-0" style={groupStyle(18)}>
         <div
-          className="relative flex flex-col items-center justify-center gap-3 py-1 mb-[0px]"
-          style={{ transform: "translateY(-50px)" }}
+          className="@container-size absolute inset-x-4 bottom-[92px] flex flex-col items-center justify-evenly"
+          style={{ top: (layout?.wordsBottom ?? 0) + 14 }}
         >
-          <div className="flex items-center justify-center gap-1.5 sm:gap-4">
-          {/* Connector 1 */}
-          <div className="hidden sm:flex items-center gap-0.5">
-            <div className="w-[2px] h-[2px] rounded-full bg-[#c97b6d]" />
-            <div className="w-[8px] h-[2px] bg-[#c97b6d]" />
-            <div className="w-[2px] h-[2px] rounded-full bg-[#c97b6d]" />
-          </div>
-
-          {/* Feature Card 01: Step Detection */}
-          <MobileFeatureCard
-            badge="01"
-            title="Step Detection"
-            subtitle="with precision"
-            iconSrc="/assets/images/figma/figma_feature_shoe.svg"
-            bgClass="bg-gradient-to-b from-[#ba617b] to-[#211d36]"
-            badgeBgClass="bg-[#ba617b]"
-            translateY="0px"
-          />
-
-          {/* Connector 2 */}
-          <div className="flex items-center gap-0.5">
-            <div className="w-[2px] h-[2px] rounded-full bg-[#9c5b92]" />
-            <div className="w-[8px] h-[2px] bg-[#9c5b92]" />
-            <div className="w-[2px] h-[2px] rounded-full bg-[#9c5b92]" />
-          </div>
-
-          {/* Feature Card 02: Adaptive Music */}
-          <MobileFeatureCard
-            badge="02"
-            title="Adaptive Music"
-            subtitle="in real-time"
-            iconSrc="/assets/images/figma/figma_feature_wave.svg"
-            bgClass="bg-gradient-to-b from-[#8652a4] to-[#211d36]"
-            badgeBgClass="bg-[#8652a4]"
-            translateY="0px"
-          />
-
-          {/* Connector 3 */}
-          <div className="flex items-center gap-0.5">
-            <div className="w-[2px] h-[2px] rounded-full bg-[#68418c]" />
-            <div className="w-[8px] h-[2px] bg-[#68418c]" />
-            <div className="w-[2px] h-[2px] rounded-full bg-[#68418c]" />
-          </div>
-
-          {/* Feature Card 03: Lightweight */}
-          <MobileFeatureCard
-            badge="03"
-            title="Lightweight"
-            subtitle="and seamless"
-            iconSrc="/assets/images/figma/figma_feature_bolt.svg"
-            bgClass="bg-[#211d36]"
-            badgeBgClass="bg-[#211d36]"
-            translateY="0px"
-          />
-
-          {/* Connector 4 */}
-          <div className="hidden sm:flex items-center gap-0.5">
-            <div className="w-[2px] h-[2px] rounded-full bg-[#211d36]" />
-            <div className="w-[8px] h-[2px] bg-[#211d36]" />
-            <div className="w-[2px] h-[2px] rounded-full bg-[#211d36]" />
-          </div>
-          </div>
-
-          {/* Frosted Glass Badge: "not backed by YC" with YC Logo (Mobile) */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 backdrop-blur-md border border-white/90 ring-1 ring-black/[0.04] shadow-[0_2px_8px_-1px_rgba(21,21,31,0.06)] select-none">
-            <YCLogo className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium text-[10px] sm:text-[11px] tracking-[0.04em] text-[#15151F]/75">
-              not backed by YC
+          {/* Short phones have room for the button only */}
+          <p className="hidden [@container(min-height:126px)]:block max-w-[330px] sm:max-w-[460px] text-center text-balance text-[17px] sm:text-[22px] leading-[1.35] text-[#15151F]/80">
+            The Android app that plays a beat for every step you run.
+          </p>
+          <button
+            type="button"
+            onClick={() => onDownloadClick("hero_mobile_cta")}
+            className="w-full max-w-[460px] bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
+          >
+            <span className="bg-[#0b0c0c] text-white h-[54px] px-6 rounded-[40px] flex items-center justify-center gap-2.5 font-sans font-semibold text-[17px]">
+              Get the App
+              <img
+                src="/assets/images/figma/figma_arrow.svg"
+                alt=""
+                className="w-3.5 h-3 object-contain"
+              />
             </span>
-          </div>
+          </button>
         </div>
+      </div>
 
-        {/* Mobile Footer Lockup */}
-        <div className="relative flex items-center justify-between pt-3 border-t border-[#b7b4ab]/40">
-          <span className="font-wordmark font-black text-[19px] tracking-[0.2em] text-[#0b0c0c]">
-            STRADIO
-          </span>
-          {/* Bottom Ribbon Flourish */}
-          <img
-            src="/assets/images/figma/new_ribbon.png"
-            alt=""
-            className="absolute -bottom-6 -right-4 w-[300px] sm:w-[190px] h-auto object-contain pointer-events-none select-none opacity-90 drop-shadow-sm"
-          />
+      {/* Group C */}
+      <div ref={groupCRef} className="absolute inset-x-0 bottom-0" style={groupStyle(0)}>
+        <div className="absolute inset-x-0 bottom-[62px] flex justify-center">
+          <NotBackedByYC />
         </div>
       </div>
     </div>

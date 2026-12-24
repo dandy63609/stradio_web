@@ -6,11 +6,11 @@ test.describe('Hero Immersion & Settled Layout Contract (Figma 1:1 Alignment)', 
     await page.goto('/');
 
     // Wait for canvas to be visible and frame 01 drawn
-    const canvas = page.locator('canvas:visible');
+    const canvas = page.locator('#runner-canvas');
     await expect(canvas).toBeVisible();
 
     // Verify UI is hidden at 0% scroll (First Frame Immersion)
-    const desktopUI = page.locator('.hidden.lg\\:flex.absolute.inset-0');
+    const desktopUI = page.locator('.hidden.lg\\:block.absolute.inset-0');
     if (await desktopUI.count() > 0) {
       await expect(desktopUI).toHaveCSS('opacity', '0');
     }
@@ -27,7 +27,7 @@ test.describe('Hero Immersion & Settled Layout Contract (Figma 1:1 Alignment)', 
     await page.goto('/?scroll=1');
 
     // Wait for settled UI and canvas
-    const canvas = page.locator('canvas:visible');
+    const canvas = page.locator('#runner-canvas');
     await expect(canvas).toBeVisible();
 
     const headline = page.locator('h1:visible');
@@ -36,12 +36,14 @@ test.describe('Hero Immersion & Settled Layout Contract (Figma 1:1 Alignment)', 
     await page.waitForTimeout(600);
 
     // Visual snapshot assertion for Settled State (Scroll 100%)
-    await expect(page).toHaveScreenshot('hero-settled-100pct.png');
+    await expect(page).toHaveScreenshot('hero-settled-100pct.png', {
+      mask: [page.locator('.leg-energy')],
+    });
   });
 
   test('03: Numerical Centering & Presence Invariants', async ({ page }) => {
     await page.goto('/');
-    const canvas = page.locator('canvas:visible');
+    const canvas = page.locator('#runner-canvas');
     await expect(canvas).toBeVisible();
     await page.waitForTimeout(500);
 
