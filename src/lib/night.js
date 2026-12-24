@@ -1,4 +1,4 @@
-// How dark the page is, 0..1. The lights go down when the band joins in, and for the last page.
+// How dark the page is, 0..1. The lights go down when "Your turn." scrolls in, and for the last page.
 // The highest wish wins.
 const wishes = {};
 const listeners = new Set();

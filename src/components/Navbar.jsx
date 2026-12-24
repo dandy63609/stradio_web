@@ -78,7 +78,7 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
         {/* Static Frosted Glass Surface  */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[#F5F5F7]/85 backdrop-blur-[14px] border border-[#BCBDB4]/40 shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[var(--bar)] backdrop-blur-[14px] border border-[color:color-mix(in_srgb,var(--ink)_14%,transparent)] shadow-[0_8px_30px_rgba(0,0,0,0.06)]"
           style={{ WebkitBackdropFilter: "blur(14px)" }}
         />
 
@@ -127,7 +127,7 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
                 key={item.id}
                 type="button"
                 onClick={() => scrollToSection(item.target)}
-                className="font-sans font-medium text-[13px] xl:text-[14px] text-[#171918] tracking-[0.04em] hover:text-[#BA617B] transition-colors cursor-pointer"
+                className="font-sans font-medium text-[13px] xl:text-[14px] text-[color:var(--ink)] tracking-[0.04em] hover:text-[#BA617B] transition-colors cursor-pointer"
               >
                 {item.label}
               </button>
@@ -140,7 +140,7 @@ export default function Navbar({ onDownloadClick, lenisRef }) {
             <button
               type="button"
               onClick={() => onDownloadClick("navbar_cta")}
-              className="h-[36px] lg:h-[40px] px-4 lg:px-5 rounded-[100px] bg-[#15151F] text-[#F5F5F7] border-[1.5px] border-[#c2959d]/80 text-[13px] lg:text-[14px] font-sans font-semibold tracking-[0.01em] transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] cursor-pointer shadow-sm"
+              className="h-[36px] lg:h-[40px] px-4 lg:px-5 rounded-[100px] bg-[var(--ink)] text-[color:var(--paper)] border-[1.5px] border-[#c2959d]/80 text-[13px] lg:text-[14px] font-sans font-semibold tracking-[0.01em] transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] cursor-pointer shadow-sm"
             >
               Download App
             </button>

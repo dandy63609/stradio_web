@@ -89,7 +89,7 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
         st.q = q;
         st.s = s;
         view.style.visibility = q > 0.06 ? "visible" : "hidden";
-        const rise = ease(clamp((q - 0.06) / 0.84));
+        const rise = ease(clamp((q - (isDesktop ? 0.06 : 0.09)) / (isDesktop ? 0.84 : 0.81)));
         phoneRef.current.style.transform = `translate3d(0, ${(1 - rise) * 100}vh, 0) rotate(${(1 - rise) * 7}deg)`;
 
         const at = Math.min(2, Math.floor(s));
@@ -146,7 +146,7 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
       const before = Math.floor(st.steps);
       if (!reduced.matches) st.steps += (dt * st.spm) / 60;
       // One step is half of the 48-frame stride
-      scrubberRef.current?.draw((st.steps % 2) / 2, 1);
+      if (isDesktop || st.q < 0.25) scrubberRef.current?.draw((st.steps % 2) / 2, 1); // gone after that on phones
 
       if (st.s > 0.85 && st.s < 2.1) {
         if (Math.floor(st.steps) !== before) st.energy = 1;
@@ -179,13 +179,13 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
       st.wake = null;
       observer.disconnect();
     };
-  }, [scrubberRef]);
+  }, [scrubberRef, isDesktop]);
 
   const scale = (width * (1 - BEZEL * 2)) / SCREEN.w;
   const phone = (
     <div
       ref={phoneRef}
-      className="relative shrink-0 bg-[#15151F] shadow-[0_40px_80px_-28px_rgba(21,21,31,0.45)] will-change-transform"
+      className="relative shrink-0 bg-[#15151F] shadow-[0_0_0_1px_rgba(169,149,219,.35),0_40px_80px_-28px_rgba(21,21,31,0.45)] will-change-transform"
       style={{ width, padding: width * BEZEL, borderRadius: width * 0.15, transform: "translate3d(0, 105vh, 0)" }}
     >
       <div className="relative overflow-hidden bg-[#F5F0E8]" style={{ height: SCREEN.h * scale, borderRadius: width * 0.127 }}>
@@ -207,21 +207,21 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
   );
 
   return (
-    <div ref={viewRef} className="absolute inset-x-0 top-0 h-[100svh] z-20 pointer-events-none text-[#15151F]" style={{ visibility: "hidden" }}>
+    <div ref={viewRef} className="absolute inset-x-0 top-0 h-[100svh] z-20 pointer-events-none text-[color:var(--ink)]" style={{ visibility: "hidden" }}>
       {isDesktop ? (
         <div className="w-full max-w-[1240px] h-full mx-auto px-10 pt-[72px] flex items-center">
           <div className="ml-auto w-[50%] flex items-center justify-between gap-[clamp(28px,4vw,56px)]">
             {phone}
             <div className="relative flex-1 max-w-[270px] pl-6">
               <h2 className="sr-only">How a run with STRADIO goes</h2>
-              <span ref={progressRef} aria-hidden="true" className="absolute left-0 inset-y-1 w-[2px] bg-[#15151F]/12" style={{ opacity: 0 }}>
-                <span ref={lineRef} className="block w-full h-full bg-[#15151F] origin-top" style={{ transform: "scaleY(0)" }} />
+              <span ref={progressRef} aria-hidden="true" className="absolute left-0 inset-y-1 w-[2px] bg-current/15" style={{ opacity: 0 }}>
+                <span ref={lineRef} className="block w-full h-full bg-current origin-top" style={{ transform: "scaleY(0)" }} />
               </span>
               <ol className="flex flex-col gap-[clamp(24px,5vh,48px)]">
                 {STEPS.map((step, i) => (
                   <li key={step.title} ref={(el) => (copyRefs.current[i] = el)} className="transition-opacity duration-300" style={{ opacity: 0 }}>
                     <h3 className="font-display font-bold text-[21px] xl:text-[24px] leading-[1.15] tracking-[-0.03em] text-balance">{step.title}</h3>
-                    <p className="mt-2 text-[15px] xl:text-[16px] leading-[1.5] text-[#15151F]/75">{step.text}</p>
+                    <p className="mt-2 text-[15px] xl:text-[16px] leading-[1.5] opacity-75">{step.text}</p>
                   </li>
                 ))}
               </ol>
@@ -229,21 +229,22 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
           </div>
         </div>
       ) : (
-        <div className="h-full pt-[84px] flex flex-col items-center">
+        <div className="h-full pt-[76px] pb-3 flex flex-col items-center justify-center">
           {phone}
           <h2 className="sr-only">How a run with STRADIO goes</h2>
           <div ref={progressRef} className="mt-5 flex gap-1.5 w-[132px]" aria-hidden="true" style={{ opacity: 0 }}>
             {STEPS.map((step, i) => (
-              <span key={step.title} className="flex-1 h-[3px] rounded-full bg-[#15151F]/12 overflow-hidden">
-                <span ref={(el) => (barRefs.current[i] = el)} className="block h-full bg-[#15151F] origin-left" style={{ transform: "scaleX(0)" }} />
+              <span key={step.title} className="flex-1 h-[3px] rounded-full bg-current/15 overflow-hidden">
+                <span ref={(el) => (barRefs.current[i] = el)} className="block h-full bg-current origin-left" style={{ transform: "scaleX(0)" }} />
               </span>
             ))}
           </div>
-          <ol className="relative w-full flex-1">
+          {/* As tall as the longest text, so the phone and the words sit in the middle together */}
+          <ol className="relative w-full h-[118px] sm:h-[104px]">
             {STEPS.map((step, i) => (
               <li key={step.title} ref={(el) => (copyRefs.current[i] = el)} className="absolute inset-x-0 top-3.5 px-7 text-center" style={{ opacity: 0 }}>
                 <h3 className="font-display font-bold text-[21px] sm:text-[26px] leading-[1.15] tracking-[-0.03em]">{step.title}</h3>
-                <p className="mt-1.5 mx-auto max-w-[330px] sm:max-w-[420px] text-[14.5px] sm:text-[17px] leading-[1.42] text-[#15151F]/75">{step.text}</p>
+                <p className="mt-1.5 mx-auto max-w-[330px] sm:max-w-[420px] text-[14.5px] sm:text-[17px] leading-[1.42] opacity-75">{step.text}</p>
               </li>
             ))}
           </ol>

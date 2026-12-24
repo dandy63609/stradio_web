@@ -46,9 +46,9 @@ When Dandy gives a brief or shorthand debug request (e.g. *"fix first frame"*, *
    - **Phase 0 (0% Scroll / First Frame):** Only runner visible, centered, subtle scroll cue. All UI hidden.
    - **Phase 1 (1% – 79% Scroll):** Runner scrubs stride frames 1 to 48 while gliding to its settled corridor.
    - **Phase 2 (80% – 100% Scroll / Settled Frame):** Runner locks at footstrike; full Figma UI cascades in.
-   - **Phase 3 (Bridge + Section 2):** One continuous shot on the same pinned stage. The words leave, he starts running, and a phone with the app's real screens comes in (`RunDemo.jsx`). On phones he runs out of the picture. Never give section 2 its own runner, background or hard edge.
+   - **Phase 3 (Bridge + Section 2):** One continuous shot on the same pinned stage. The words leave, he starts running, and a phone with the app's real screens comes in (`RunDemo.jsx`). On phones he fades out with the words before the phone comes in, and the phone stands in the middle. Never give section 2 its own runner, background or hard edge.
    - **Section 3:** desktop explains (`StepExplained.jsx`), phones and tablets let the visitor play (`YourTurn.jsx`: tap or run on the spot). Both use the app's own step detector and music rules. Keep `src/lib/stepDetector.js` equal to the app's Dart version, and only claim what the app really does. Keep the phone version almost free of text.
-   - **Lights (`src/lib/night.js`):** the page goes dark when the band joins and for the last page. No section may have its own hard colour edge.
+   - **Lights (`src/lib/night.js`):** the page goes dark only by scrolling (phones: from "Your turn." to the end, desktop: the last page). Never tie it to the music: Dandy found that confusing. No section may have its own hard colour edge.
    - **Last page (`ClosingFooter.jsx`):** the app's Topo Shard mountain, drawn from the visitor's steps. No ribbon or wave.
    - **"not backed by YC" pill:** above the desktop headline and bottom centre on phones. Do not move, restyle or reword it.
 3. **Present the Deconstructed State Matrix for 1-Word Confirmation (`"Confirm"`) before writing code.**

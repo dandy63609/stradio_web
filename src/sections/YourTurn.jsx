@@ -176,6 +176,21 @@ export default function YourTurn() {
       }
       ctx.restore();
 
+      // The band lights the stage, brighter on every step
+      if (level > 0) {
+        const beat = calm || !waves.length ? 0 : Math.exp(-(now - waves[waves.length - 1]) / 260);
+        const glow = ctx.createRadialGradient(x, y, r * 0.5, x, y, Math.max(w, h) * 0.75);
+        const power = level * (0.34 + beat * 0.2);
+        glow.addColorStop(0, rgba(CORAL, power));
+        glow.addColorStop(0.35, `rgba(150,92,200,${power * 0.75})`);
+        glow.addColorStop(1, "rgba(80,60,170,0)");
+        ctx.save();
+        ctx.globalCompositeOperation = "destination-over"; // behind the lines
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+
       // The app's dial: marks light up as you speed up
       const gate = JOG_ENTRY_SPM / FULL;
       const lit = shown / FULL;
@@ -223,10 +238,6 @@ export default function YourTurn() {
       shown += (spm - shown) * (1 - Math.exp(-dt * 7));
       if (shown < 1) shown = 0;
 
-      // Lights down only while this page fills the screen, so section 2 never gets a dark edge
-      const top = section.getBoundingClientRect().top;
-      setNight("band", level * level * (3 - 2 * level) * clamp(1 - Math.abs(top) / (size?.h * 0.22 || 1)));
-
       const text = shown > 40 ? String(Math.round(shown)) : armed ? "–" : "Tap";
       if (text !== written) {
         written = text;
@@ -245,6 +256,22 @@ export default function YourTurn() {
       if (raf === null && visible) raf = requestAnimationFrame(frame);
     };
 
+    // The lights go down while this page scrolls in, and stay down until the end
+    let queued = false;
+    const dim = () => {
+      queued = false;
+      const { top, height } = section.getBoundingClientRect();
+      const t = height ? clamp((0.82 - top / window.innerHeight) / 0.52) : 0; // 0 on desktop, where it is hidden
+      setNight("turn", t * t * (3 - 2 * t));
+    };
+    const onScroll = () => {
+      if (!queued) requestAnimationFrame(dim);
+      queued = true;
+    };
+    dim();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+
     measure();
     const resize = new ResizeObserver(measure);
     resize.observe(section);
@@ -259,7 +286,6 @@ export default function YourTurn() {
         playing = false;
         level = 0;
         setTrack(false);
-        setNight("band", 0);
         if (armed) closePack();
       }
     });
@@ -271,7 +297,9 @@ export default function YourTurn() {
       seen.disconnect();
       stopMotion.current?.();
       stopMotion.current = null;
-      setNight("band", 0);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      setNight("turn", 0);
       closePack();
     };
   }, []);

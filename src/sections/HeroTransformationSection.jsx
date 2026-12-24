@@ -171,10 +171,11 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       if (q <= 0.03) scrubberRef.current?.draw(frameP, rEase); // after that he runs by himself
       // The energy needs him to stand exactly in the last frame
       energyRef.current?.draw(p >= 0.86 ? 1 - clamp(q / 0.03) : 0);
-      // Phones: he runs on, out of the picture, and the phone takes his place
+      // Phones: he fades with the words, before the phone comes in
       if (runnerRef.current) {
-        const away = isDesktopRef.current ? 0 : clamp((q - 0.04) / 0.6);
-        runnerRef.current.style.transform = `translate3d(${-105 * away * away}%, 0, 0)`;
+        const here = isDesktopRef.current ? 1 : 1 - clamp((q - 0.03) / 0.19);
+        runnerRef.current.style.opacity = String(here);
+        runnerRef.current.style.visibility = here > 0 ? "visible" : "hidden";
       }
 
       if (indicatorRef.current) {
@@ -254,7 +255,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
     <section
       id="top"
       ref={containerRef}
-      className="relative w-full bg-[#F5F5F7] select-none"
+      className="relative w-full select-none"
       style={{ height: `${(STAGE_SCREENS + 1) * 100}vh` }}
     >
       {/* Menu link target: the scroll position where section 2 is ready */}
@@ -262,7 +263,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
 
       {/* Pinned stage. It is as tall as the screen with the address bar hidden (lvh), so nothing shows
           under it on phones; everything readable is placed within the smaller height (svh) */}
-      <div data-stage className="sticky top-0 left-0 w-full h-[100lvh] overflow-hidden bg-[#F5F5F7]">
+      <div data-stage className="sticky top-0 left-0 w-full h-[100lvh] overflow-hidden">
         {/* FIRST FRAME (Scroll 0%): Minimalist Scroll Indicator */}
         <ScrollIndicator
           indicatorRef={indicatorRef}
