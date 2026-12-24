@@ -77,7 +77,7 @@ function useMobileHeroLayout(viewRef, enabled) {
       const bottom = clientHeight - bottomSpace(clientWidth, clientHeight);
       const words = measureWords(family);
       const page1 = fitMobileHero(clientWidth, bottom, words);
-      setLayout({ ...placeAroundLegs(clientWidth, bottom, page1, words), dy: MOBILE_RUNNER_CONFIG.LAST_FRAME_Y });
+      setLayout({ ...placeAroundLegs(clientWidth, bottom, page1, words, clientHeight - 92), dy: MOBILE_RUNNER_CONFIG.LAST_FRAME_Y });
     };
     update();
     document.fonts?.ready.then(update);
@@ -475,6 +475,8 @@ function MobileWords({ wordsRef, layout, initialIsSettled }) {
   );
 }
 
+const TAGLINE = "The Android app that plays a beat for every step you run.";
+
 /**
  * Mobile Settled UI View (Screens < 1024px)
  */
@@ -504,14 +506,24 @@ function MobileSettledView({
     >
       {/* Group B: fills the space between his feet and the "not backed by YC" pill */}
       <div ref={groupBRef} className="absolute inset-0" style={groupStyle(18)}>
-        <div
-          className="@container-size absolute inset-x-4 bottom-[92px] flex flex-col items-center justify-evenly"
-          style={{ top: (layout?.wordsBottom ?? 0) + 14 }}
-        >
-          {/* Short phones have room for the button only */}
-          <p className="hidden [@container(min-height:126px)]:block max-w-[330px] sm:max-w-[460px] text-center text-balance text-[17px] sm:text-[22px] leading-[1.35] text-[#15151F]/80">
-            The Android app that plays a beat for every step you run.
+        {/* Short phones: the line sits under "Vibe.", beside his shoe */}
+        {layout?.tagline && (
+          <p
+            className="absolute right-4 text-balance text-[15px] min-[380px]:text-[16px] sm:text-[22px] leading-[1.3] text-[#15151F]/80"
+            style={{ top: layout.tagline.top, left: layout.tagline.left }}
+          >
+            {TAGLINE}
           </p>
+        )}
+        <div
+          className="absolute inset-x-4 bottom-[92px] flex flex-col items-center justify-evenly"
+          style={{ top: layout?.tagline?.bottom ?? (layout?.wordsBottom ?? 0) + 14 }}
+        >
+          {!layout?.tagline && (
+            <p className="max-w-[330px] sm:max-w-[460px] text-center text-balance text-[17px] sm:text-[22px] leading-[1.35] text-[#15151F]/80">
+              {TAGLINE}
+            </p>
+          )}
           <button
             type="button"
             onClick={() => onDownloadClick("hero_mobile_cta")}

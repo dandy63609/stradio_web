@@ -84,8 +84,9 @@ export function fitMobileHero(cw, bottomLine, words) {
 /**
  * First page on phones: the words around his legs.
  * page comes from fitMobileHero, so the runner himself does not move.
+ * pillTop is the top of the "not backed by YC" pill; the tagline and the button end above it.
  */
-export function placeAroundLegs(cw, bottomLine, page, words) {
+export function placeAroundLegs(cw, bottomLine, page, words, pillTop) {
   const { RIGHT, GAP, LINE, TOP } = MOBILE_FILL;
   const left = page.dx + 0.32 * page.dw + 8;
   const size = (cw - RIGHT - left) / words.vibe;
@@ -94,12 +95,22 @@ export function placeAroundLegs(cw, bottomLine, page, words) {
   baseline = Math.max(baseline, shoeBottom + GAP + size * 0.727 * 0.9);
   const spare = bottomLine - (baseline + 16 + 46 + 8);
   baseline += Math.min(44, Math.max(0, spare * 0.55));
+  const wordsBottom = Math.max(baseline, OUTLINE.feetBottom * page.dh); // the button goes below this
+  // Less than this: no room for the tagline above the button, so it goes beside his shoe
+  const tight = pillTop - wordsBottom < 190;
+  const taglineTop = baseline + 11;
+  const taglineHeight = 2 * 1.3 * (cw >= 640 ? 22 : cw >= 380 ? 16 : 15);
   return {
     ...page,
     width: cw,
     vibe: size,
     vibeTop: baseline - size * 0.764, // Inter sits this far below the top of a line of 0.8
-    wordsBottom: Math.max(baseline, OUTLINE.feetBottom * page.dh), // the button goes below this
+    wordsBottom,
+    tagline: tight && {
+      left: left + size * 0.05, // lines up with the "V"
+      top: taglineTop,
+      bottom: Math.max(taglineTop + taglineHeight + 4, wordsBottom + 6),
+    },
     // The lines around his legs stay between these two heights
     theBottom: TOP + (page.run + page.the) * LINE - 2,
     vibeCap: baseline - size * 0.76,
