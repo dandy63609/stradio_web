@@ -276,7 +276,7 @@ export default function StepExplained() {
   }, []);
 
   return (
-    <section data-own-sound className="[--lanes:324px] lg:[--lanes:496px] relative bg-[#F5F5F7] text-[#15151F] px-5 sm:px-10 pt-20 lg:pt-28 pb-24 lg:pb-36">
+    <section data-own-sound style={{ opacity: "calc(1 - var(--leaving, 0))" }} className="hidden lg:block [--lanes:324px] lg:[--lanes:496px] relative z-[1] text-[#15151F] px-5 sm:px-10 pt-20 lg:pt-28 pb-24 lg:pb-36">
       <div className="max-w-[1160px] mx-auto">
         <h2 className="font-display font-black italic text-[clamp(38px,5.4vw,76px)] leading-[0.95] tracking-[-0.05em] text-balance">
           Inside one step.

@@ -12,6 +12,7 @@ let trackGain = null;
 let kick = null;
 let loading = null;
 let wantsTrack = false;
+let missedKick = 0; // a step that came before the kick was ready
 
 const load = (url) =>
   fetch(url)
@@ -37,9 +38,14 @@ export function openPack() {
     master.connect(ctx.destination);
   }
   ctx.resume();
-  loading ??= Promise.all([load(KICK), load(TRACK)])
-    .then(([kickBuffer, trackBuffer]) => {
-      kick = kickBuffer;
+  loading ??= Promise.all([
+    load(KICK).then((buffer) => {
+      kick = buffer;
+      if (performance.now() - missedKick < 250) playKick();
+    }),
+    load(TRACK),
+  ])
+    .then(([, trackBuffer]) => {
       trackGain = ctx.createGain();
       trackGain.gain.value = 0;
       trackGain.connect(master);
@@ -61,8 +67,16 @@ export function closePack() {
   ctx?.suspend();
 }
 
+/** Fetches the small kick (7 KB) early, so the first tap sounds right away */
+export function warmKick() {
+  if (!ctx) fetch(KICK).catch(() => {});
+}
+
 export function playKick() {
-  if (!kick || ctx.state !== "running") return;
+  if (!kick) {
+    missedKick = performance.now();
+    return;
+  }
   const source = ctx.createBufferSource();
   source.buffer = kick;
   source.connect(master);

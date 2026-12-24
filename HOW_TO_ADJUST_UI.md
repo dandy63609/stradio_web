@@ -138,6 +138,8 @@ Open file: `src/components/AudioVibePlayer.jsx`
 * **The step detector:** `src/lib/stepDetector.js` is a copy of the app's `lib/algorithms/step_detector.dart`. If you change one, change the other, because the page says it is the app's own.
 * **Sounds:** `src/lib/packAudio.js`. The files are the Breakbeat Fvnky pack from the app.
 * **Footer text and credits:** `src/sections/ClosingFooter.jsx`.
+* **"Your turn." on phones:** the sentences are in `SAY` at the top of `src/sections/YourTurn.jsx`.
+* **Mountain on the last page:** `src/animations/StepMountain.jsx`. `SAMPLE` is its shape before someone has played.
 
 ---
 

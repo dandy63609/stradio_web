@@ -7,6 +7,7 @@ import { useLenisScroll } from "./hooks/useLenisScroll";
 import Navbar from "./components/Navbar";
 import HeroTransformationSection from "./sections/HeroTransformationSection";
 import StepExplained from "./sections/StepExplained";
+import YourTurn from "./sections/YourTurn";
 import ClosingFooter from "./sections/ClosingFooter";
 import AudioVibePlayer from "./components/AudioVibePlayer";
 import DownloadModal from "./components/DownloadModal";
@@ -70,6 +71,9 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen w-full selection:bg-[#DE857A] selection:text-white bg-[#F5F5F7] text-[#15151F]">
+      {/* The lights: src/lib/night.js decides how dark it is */}
+      <div aria-hidden="true" className="fixed inset-0 bg-[var(--dusk)] pointer-events-none" style={{ opacity: "var(--night, 0)" }} />
+
       {/* Top Navigation */}
       <Navbar onDownloadClick={handleDownloadClick} lenisRef={lenisRef} />
 
@@ -80,6 +84,7 @@ export default function App() {
 
         {/* How a step becomes a beat */}
         <StepExplained />
+        <YourTurn />
       </main>
       <ClosingFooter onDownloadClick={handleDownloadClick} />
 
