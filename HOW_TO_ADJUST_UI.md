@@ -95,7 +95,7 @@ Open file: `src/animations/LegEnergy.jsx`. The numbers are at the top:
 
 Open file: `src/sections/RunDemo.jsx`
 
-* **Titles and texts:** Edit `STEPS` at the top.
+* **Titles and texts:** Edit `STEPS` at the top. On desktop the title is left of the phone and `lines` sets where it breaks. On phones both are below it.
 * **The run in the demo:** `RUN` (time, distance, steps). It must match the share card picture.
 * **App screens:** `public/assets/images/app/` (`start`, `live`, `share`, each 780 x 1688). They come from `stradio_app/docs/mockups/stitch-liquid-glass-preview.html`. Replace them when the app's design changes. The moving numbers on `live` are drawn on top by `LiveRun`.
 * **How long each part lasts while scrolling:** `BRIDGE_START`, `BRIDGE_LENGTH` and `DEMO_LENGTH` at the top of `src/sections/HeroTransformationSection.jsx`. They count in screens.

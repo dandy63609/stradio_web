@@ -33,7 +33,7 @@ function useIsDesktop() {
 // The stage stays pinned while the page scrolls this far, in screens:
 //   0 -> 1          first page (runner scrubs, words arrive)
 //   1 -> 1.15       first page rests
-//   1.15 -> 1.8     the words leave, he starts running, the phone comes in
+//   1.15 -> 1.8     he and the words fade, the phone comes in
 //   1.8 -> 4.5      section 2: one run, in three parts
 const BRIDGE_START = 1.15;
 const BRIDGE_LENGTH = 0.65;
@@ -115,8 +115,6 @@ export default function HeroTransformationSection({ onDownloadClick }) {
   );
 
   const isDesktop = useIsDesktop();
-  const isDesktopRef = useRef(isDesktop);
-  isDesktopRef.current = isDesktop;
   const mobileLayout = useMobileHeroLayout(mobileViewRef, !isDesktop);
   const desktopPlace = useDesktopPlace(desktopTextRef, isDesktop);
 
@@ -171,9 +169,9 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       if (q <= 0.03) scrubberRef.current?.draw(frameP, rEase); // after that he runs by himself
       // The energy needs him to stand exactly in the last frame
       energyRef.current?.draw(p >= 0.86 ? 1 - clamp(q / 0.03) : 0);
-      // Phones: he fades with the words, before the phone comes in
+      // He fades with the words, before the phone comes in
       if (runnerRef.current) {
-        const here = isDesktopRef.current ? 1 : 1 - clamp((q - 0.03) / 0.19);
+        const here = 1 - clamp((q - 0.03) / 0.19);
         runnerRef.current.style.opacity = String(here);
         runnerRef.current.style.visibility = here > 0 ? "visible" : "hidden";
       }

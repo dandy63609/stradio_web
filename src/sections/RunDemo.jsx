@@ -5,14 +5,17 @@ import { clamp } from "../hooks/useScrollProgress";
 const STEPS = [
   {
     title: "Pick a sound.",
+    lines: "Pick a\nsound.", // how the title breaks on desktop
     text: "From breakbeat to squeaky shoes. No account, no setup. Swipe and go.",
   },
   {
     title: "Run. You are the drummer.",
+    lines: "Run.\nYou are\nthe drummer.",
     text: "Every step plays the kick. Pick up the pace and the band joins in. It keeps going with the screen locked.",
   },
   {
     title: "Share how it felt.",
+    lines: "Share how\nit felt.",
     text: "Your cadence, distance and pace, on a card made for your story.",
   },
 ];
@@ -46,7 +49,7 @@ function usePhoneWidth(viewRef, isDesktop) {
       setWidth(
         Math.round(
           isDesktop
-            ? Math.min(320, (h - 150) / tall, (Math.min(1240, w) - 80) * 0.25)
+            ? Math.min(350, (h - 72 - 84) / tall)
             : Math.min(340, w * 0.72, (h - 84 - 176) / tall)
         )
       );
@@ -60,8 +63,8 @@ function usePhoneWidth(viewRef, isDesktop) {
 }
 
 /**
- * Section 2. It shares the first page's stage: the same runner keeps running, and the phone
- * shows what the app does with his steps.
+ * Section 2. It shares the first page's stage: the runner fades out with the words and the phone
+ * takes the middle, showing what the app does with every step.
  * draw(q, s): q = 0..1 arriving, s = 0..3 which part of the run.
  */
 const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
@@ -69,8 +72,8 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
   const phoneRef = useRef(null);
   const screenRefs = useRef([]);
   const copyRefs = useRef([]);
+  const sideRefs = useRef([]); // desktop: the text on the other side of the phone
   const barRefs = useRef([]);
-  const lineRef = useRef(null);
   const progressRef = useRef(null);
   const knobRef = useRef(null);
   const live = useRef({});
@@ -89,10 +92,9 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
         st.q = q;
         st.s = s;
         view.style.visibility = q > 0.06 ? "visible" : "hidden";
-        const rise = ease(clamp((q - (isDesktop ? 0.06 : 0.09)) / (isDesktop ? 0.84 : 0.81)));
+        const rise = ease(clamp((q - 0.09) / 0.81));
         phoneRef.current.style.transform = `translate3d(0, ${(1 - rise) * 100}vh, 0) rotate(${(1 - rise) * 7}deg)`;
 
-        const at = Math.min(2, Math.floor(s));
         // The thumb swipes at the end of part 1, then the next screen slides in
         const swipe = ease(clamp((s - 0.5) / 0.38));
         if (knobRef.current) knobRef.current.style.transform = `translateX(${swipe * 274}px)`;
@@ -102,21 +104,22 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
           el.style.transform = `translate3d(0, ${(1 - ease(t)) * 100}%, 0)`;
           el.style.visibility = t > 0 ? "visible" : "hidden";
         });
-        copyRefs.current.forEach((el, i) => {
-          if (!el) return;
-          if (isDesktop) {
-            el.style.opacity = String(clamp((q - 0.55) / 0.4) * (i === at ? 1 : 0.32));
-          } else {
-            const near = clamp(1 - (Math.abs(s - (i + 0.5)) - 0.38) / 0.12);
-            const shown = i === 0 && s < 0.5 ? 1 : i === 2 && s > 2.5 ? 1 : near;
-            el.style.opacity = String(shown * clamp((q - 0.84) / 0.16));
-          }
+        // One part at a time
+        STEPS.forEach((_, i) => {
+          const near = clamp(1 - (Math.abs(s - (i + 0.5)) - 0.38) / 0.12);
+          const shown = i === 0 && s < 0.5 ? 1 : i === 2 && s > 2.5 ? 1 : near;
+          const opacity = String(shown * clamp((q - 0.84) / 0.16));
+          const shift = `translateY(${(1 - shown) * (s > i + 0.5 ? -14 : 14)}px)`;
+          [copyRefs.current[i], sideRefs.current[i]].forEach((el) => {
+            if (!el) return;
+            el.style.opacity = opacity;
+            if (isDesktop) el.style.transform = shift;
+          });
         });
         barRefs.current.forEach((el, i) => {
           if (el) el.style.transform = `scaleX(${clamp(s - i)})`;
         });
         if (progressRef.current) progressRef.current.style.opacity = String(clamp((q - 0.8) / 0.2));
-        if (lineRef.current) lineRef.current.style.transform = `scaleY(${clamp(s / 3)})`;
 
         // Part 2: the scroll runs the 32 minutes
         const t = clamp((s - 1.05) / 0.85);
@@ -146,7 +149,7 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
       const before = Math.floor(st.steps);
       if (!reduced.matches) st.steps += (dt * st.spm) / 60;
       // One step is half of the 48-frame stride
-      if (isDesktop || st.q < 0.25) scrubberRef.current?.draw((st.steps % 2) / 2, 1); // gone after that on phones
+      if (st.q < 0.25) scrubberRef.current?.draw((st.steps % 2) / 2, 1); // he is gone after that
 
       if (st.s > 0.85 && st.s < 2.1) {
         if (Math.floor(st.steps) !== before) st.energy = 1;
@@ -179,7 +182,7 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
       st.wake = null;
       observer.disconnect();
     };
-  }, [scrubberRef, isDesktop]);
+  }, [scrubberRef]);
 
   const scale = (width * (1 - BEZEL * 2)) / SCREEN.w;
   const phone = (
@@ -209,36 +212,43 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
   return (
     <div ref={viewRef} className="absolute inset-x-0 top-0 h-[100svh] z-20 pointer-events-none text-[color:var(--ink)]" style={{ visibility: "hidden" }}>
       {isDesktop ? (
-        <div className="w-full max-w-[1240px] h-full mx-auto px-10 pt-[72px] flex items-center">
-          <div className="ml-auto w-[50%] flex items-center justify-between gap-[clamp(28px,4vw,56px)]">
+        <div className="h-full pt-[72px] flex flex-col items-center justify-center">
+          <h2 className="sr-only">How a run with STRADIO goes</h2>
+          {/* Title | phone | text. The two sides are equally wide, so the phone is exactly in the middle */}
+          <div className="w-full max-w-[1400px] px-10 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-[clamp(32px,5vw,84px)]">
+            <div className="grid grid-cols-[minmax(0,1fr)] justify-items-end text-right">
+              {STEPS.map((step, i) => (
+                <h3
+                  key={step.title}
+                  ref={(el) => (copyRefs.current[i] = el)}
+                  className="[grid-area:1/1] self-center font-display font-black italic text-[clamp(38px,4.5vw,68px)] leading-[0.94] tracking-[-0.05em] whitespace-pre"
+                  style={{ opacity: 0 }}
+                >
+                  {step.lines}
+                </h3>
+              ))}
+            </div>
             {phone}
-            <div className="relative flex-1 max-w-[270px] pl-6">
-              <h2 className="sr-only">How a run with STRADIO goes</h2>
-              <span ref={progressRef} aria-hidden="true" className="absolute left-0 inset-y-1 w-[2px] bg-current/15" style={{ opacity: 0 }}>
-                <span ref={lineRef} className="block w-full h-full bg-current origin-top" style={{ transform: "scaleY(0)" }} />
-              </span>
-              <ol className="flex flex-col gap-[clamp(24px,5vh,48px)]">
-                {STEPS.map((step, i) => (
-                  <li key={step.title} ref={(el) => (copyRefs.current[i] = el)} className="transition-opacity duration-300" style={{ opacity: 0 }}>
-                    <h3 className="font-display font-bold text-[21px] xl:text-[24px] leading-[1.15] tracking-[-0.03em] text-balance">{step.title}</h3>
-                    <p className="mt-2 text-[15px] xl:text-[16px] leading-[1.5] opacity-75">{step.text}</p>
-                  </li>
-                ))}
-              </ol>
+            <div className="grid grid-cols-[minmax(0,1fr)] justify-items-start">
+              {STEPS.map((step, i) => (
+                <p
+                  key={step.title}
+                  ref={(el) => (sideRefs.current[i] = el)}
+                  className="[grid-area:1/1] self-center max-w-[310px] text-[17px] xl:text-[19px] leading-[1.5] text-pretty"
+                  style={{ opacity: 0 }}
+                >
+                  {step.text}
+                </p>
+              ))}
             </div>
           </div>
+          <Progress progressRef={progressRef} barRefs={barRefs} className="mt-7" />
         </div>
       ) : (
         <div className="h-full pt-[76px] pb-3 flex flex-col items-center justify-center">
           {phone}
           <h2 className="sr-only">How a run with STRADIO goes</h2>
-          <div ref={progressRef} className="mt-5 flex gap-1.5 w-[132px]" aria-hidden="true" style={{ opacity: 0 }}>
-            {STEPS.map((step, i) => (
-              <span key={step.title} className="flex-1 h-[3px] rounded-full bg-current/15 overflow-hidden">
-                <span ref={(el) => (barRefs.current[i] = el)} className="block h-full bg-current origin-left" style={{ transform: "scaleX(0)" }} />
-              </span>
-            ))}
-          </div>
+          <Progress progressRef={progressRef} barRefs={barRefs} className="mt-5" />
           {/* As tall as the longest text, so the phone and the words sit in the middle together */}
           <ol className="relative w-full h-[118px] sm:h-[104px]">
             {STEPS.map((step, i) => (
@@ -253,6 +263,18 @@ const RunDemo = forwardRef(function RunDemo({ isDesktop, scrubberRef }, ref) {
     </div>
   );
 });
+
+function Progress({ progressRef, barRefs, className }) {
+  return (
+    <div ref={progressRef} className={`flex gap-1.5 w-[132px] ${className}`} aria-hidden="true" style={{ opacity: 0 }}>
+      {STEPS.map((step, i) => (
+        <span key={step.title} className="flex-1 h-[3px] rounded-full bg-current/15 overflow-hidden">
+          <span ref={(el) => (barRefs.current[i] = el)} className="block h-full bg-current origin-left" style={{ transform: "scaleX(0)" }} />
+        </span>
+      ))}
+    </div>
+  );
+}
 
 function Screen({ src, alt, refs, i, children }) {
   return (
