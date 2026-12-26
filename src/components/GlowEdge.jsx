@@ -1,7 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { easeInOut } from "../lib/ease";
 
-const LAP_MS = 1200;
+const LAP_S = 2.6;
 const FADE_S = 0.3;
 // From the long violet tail to the short white core. All lengths are % of the way round.
 const TAIL = [[124, 92, 240], [176, 107, 214], [255, 118, 95], [255, 201, 188], [255, 255, 255]];
@@ -34,80 +33,78 @@ function placeOnEdge(x, y, w, h) {
 }
 
 /**
- * A light on the edge of a pill button. Put it inside the button, which has to be `relative`.
- * lap(): one round, then it goes out. With a mouse on the button the light follows the mouse.
+ * A light that keeps running round the edge of a pill button. Put it inside the button, which has
+ * to be `relative`. run(true / false) starts and stops it. It rests while the button is off screen.
+ * With a mouse on the button the light follows the mouse, and goes on from there afterwards.
  * inset: distance from the button's edge in px. Negative is outside.
  */
 const GlowEdge = forwardRef(function GlowEdge({ inset = 1 }, ref) {
-  const svgRef = useRef(null);
-  const lap = useRef(() => {});
-  useImperativeHandle(ref, () => ({ lap: () => lap.current() }), []);
+  const lightRef = useRef(null);
+  const run = useRef(() => {});
+  useImperativeHandle(ref, () => ({ run: (on) => run.current(on) }), []);
 
   useEffect(() => {
-    const svg = svgRef.current;
-    const button = svg.parentElement;
-    const lines = [...svg.querySelectorAll("rect")];
+    const light = lightRef.current;
+    const button = light.parentElement;
+    const lines = [...light.querySelectorAll("rect")];
     const parts = [...SOFT, ...CRISP];
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     let raf = null;
     let last = 0;
-    let started = null; // when the lap began
+    let wanted = false;
+    let onScreen = false;
     let hover = false;
     let head = 0;
     let aim = 0;
     let power = 0;
     let centred = 0;    // 0: a tail behind the light, 1: the same on both sides
+    let shaped = null;  // the `centred` that the dashes were last cut for
 
     const fit = () => {
       const w = button.offsetWidth - inset * 2;
       const h = button.offsetHeight - inset * 2;
+      if (w <= 0 || h <= 0) return;
       lines.forEach((el) => {
         el.setAttribute("width", w);
         el.setAttribute("height", h);
         el.setAttribute("rx", h / 2);
       });
     };
-    const paint = (grow) => {
-      svg.style.opacity = power;
-      lines.forEach((el, i) => {
-        const length = parts[i].length * grow * (1 - centred * 0.35);
-        el.style.strokeDasharray = `${length} ${100 - length}`;
-        el.style.strokeDashoffset = length * (1 - centred / 2) - head;
-      });
+    const paint = () => {
+      if (centred !== shaped) {
+        shaped = centred;
+        lines.forEach((el, i) => {
+          const length = parts[i].length * (1 - centred * 0.35);
+          const start = 50 - length * (1 - centred / 2);
+          el.style.strokeDasharray = `0 ${start} ${length} ${100 - start - length}`;
+        });
+      }
+      light.style.opacity = power;
+      light.style.strokeDashoffset = 50 - head; // every line takes this one from the light
     };
     const frame = (now) => {
       raf = null;
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      let grow = 1;
-      if (started !== null) {
-        const t = (now - started) / LAP_MS;
-        head = easeInOut(t) * 100;
-        grow = Math.min(1, t * 3);
-        if (t >= 1) started = null;
-      } else if (hover) {
-        head += ((((aim - head) % 100) + 150) % 100 - 50) * (1 - Math.exp(-dt * 12));
-        centred += (1 - centred) * (1 - Math.exp(-dt * 10));
-      }
-      const on = started !== null || hover;
-      power = Math.min(1, Math.max(0, power + ((on ? 2 : -1) * dt) / FADE_S));
-      paint(grow);
-      if (on || power > 0) wake();
+      const on = (wanted || hover) && onScreen && !reduced.matches;
+      if (hover) head += ((((aim - head) % 100) + 150) % 100 - 50) * (1 - Math.exp(-dt * 12));
+      else head = (head + (dt / LAP_S) * 100) % 100;
+      centred += ((hover ? 1 : 0) - centred) * (1 - Math.exp(-dt * 10));
+      if (Math.abs(centred - (hover ? 1 : 0)) < 0.004) centred = hover ? 1 : 0;
+      power = Math.min(1, Math.max(0, power + ((on ? 1 : -1) * dt) / FADE_S));
+      paint();
+      if (on || power > 0) raf = requestAnimationFrame(frame);
     };
     const wake = () => {
-      raf ??= requestAnimationFrame(frame);
-    };
-    const begin = () => {
-      if (raf !== null) return;
+      if (raf !== null || !onScreen || !(wanted || hover) || reduced.matches) return;
       last = performance.now();
-      fit();
-      wake();
+      raf = requestAnimationFrame(frame);
     };
-    lap.current = () => {
-      if (reduced.matches || hover || !button.offsetWidth) return;
-      begin();
-      centred = 0;
-      started = performance.now();
+    run.current = (on) => {
+      if (on === wanted) return;
+      wanted = on;
+      if (power === 0) head = 0;
+      wake();
     };
 
     const follow = (e) => {
@@ -120,26 +117,44 @@ const GlowEdge = forwardRef(function GlowEdge({ inset = 1 }, ref) {
           head = aim;
           centred = 1;
         }
-        begin();
+        wake();
       }
     };
     const leave = () => (hover = false);
+    const seen = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      wake();
+    });
+    const size = new ResizeObserver(fit);
+    seen.observe(button);
+    size.observe(button);
+    reduced.addEventListener("change", wake);
     button.addEventListener("pointermove", follow);
     button.addEventListener("pointerleave", leave);
     return () => {
       if (raf !== null) cancelAnimationFrame(raf);
-      raf = -1; // a late lap() does nothing
+      run.current = () => {};
+      seen.disconnect();
+      size.disconnect();
+      reduced.removeEventListener("change", wake);
       button.removeEventListener("pointermove", follow);
       button.removeEventListener("pointerleave", leave);
     };
   }, [inset]);
 
-  const line = ({ colour, alpha }, i) => <rect key={i} x={inset} y={inset} pathLength="100" stroke={colour} strokeOpacity={alpha} />;
+  const line = ({ colour, alpha }, i) => <rect key={i} x={16 + inset} y={16 + inset} pathLength="100" stroke={colour} strokeOpacity={alpha} />;
+  // The blur is on a whole svg, and the svg is 16px bigger than the button on every side:
+  // Safari ignores a blur on a part of an svg, and cuts it off where the drawing ends. The clear
+  // path makes the drawing as big as the svg.
+  const svg = "absolute -left-4 -top-4 w-[calc(100%+32px)] h-[calc(100%+32px)]";
   return (
-    <svg ref={svgRef} aria-hidden="true" fill="none" className="pointer-events-none absolute left-0 top-0 w-full h-full overflow-visible" style={{ opacity: 0 }}>
-      <g strokeWidth="7" style={{ filter: "blur(6px)" }}>{SOFT.map(line)}</g>
-      <g strokeWidth="1.75">{CRISP.map(line)}</g>
-    </svg>
+    <span ref={lightRef} aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ opacity: 0 }}>
+      <svg fill="none" strokeWidth="7" className={svg} style={{ filter: "blur(6px)" }}>
+        <path d="M0 0h9999v999H0z" fill="transparent" />
+        {SOFT.map(line)}
+      </svg>
+      <svg fill="none" strokeWidth="1.75" className={svg}>{CRISP.map(line)}</svg>
+    </span>
   );
 });
 

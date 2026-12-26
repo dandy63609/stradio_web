@@ -112,7 +112,6 @@ export default function HeroTransformationSection({ onDownloadClick }) {
   const applyRef = useRef(null);
   const desktopGlowRef = useRef(null);
   const mobileGlowRef = useRef(null);
-  const glowedRef = useRef(false);
   const reducedMotionRef = useRef(
     typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -167,13 +166,10 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       const tB = rangeProgress(p, 0.55, 0.76, false);
       const tC = rangeProgress(p, 0.6, 0.8, false);
       const isSettled = p >= 0.8;
-      if (isSettled && q === 0 && !glowedRef.current) {
-        // The button has just arrived: one round of light. The hidden one of the two does nothing.
-        glowedRef.current = true;
-        desktopGlowRef.current?.lap();
-        mobileGlowRef.current?.lap();
-      }
       const leaving = 1 - clamp(q / 0.35); // the first page makes room for the phone
+      // The light runs round the button for as long as the button is there
+      desktopGlowRef.current?.run(isSettled && leaving > 0);
+      mobileGlowRef.current?.run(isSettled && leaving > 0);
 
       demoRef.current?.draw(q, clamp((travel - BRIDGE_START - BRIDGE_LENGTH) / DEMO_LENGTH) * 3);
       if (q <= 0.03) scrubberRef.current?.draw(frameP, rEase); // after that he runs by himself

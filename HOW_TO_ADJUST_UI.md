@@ -147,7 +147,7 @@ Open file: `src/components/AudioVibePlayer.jsx`
 
 | What | Where | Numbers you can change |
 |---|---|---|
-| Light round "Get the App" | `src/components/GlowEdge.jsx` | `LAP_MS` = time for one round, `TAIL` = colours |
+| Light round "Get the App" | `src/components/GlowEdge.jsx` | `LAP_S` = seconds for one round (it keeps going), `TAIL` = colours |
 | Light that draws the mountain | `src/animations/StepMountain.jsx` | `DRAW_MS` |
 | Rolling numbers in the footer | `.roll` in `src/styles/motion.css` | `1300ms` |
 | Dial: raised marks and glow at your speed | `src/sections/YourTurn.jsx`, "The app's dial" | `3.2` = how wide the bump is, `up * 10` = how high |

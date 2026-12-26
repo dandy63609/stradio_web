@@ -28,7 +28,7 @@ export default function ClosingFooter({ onDownloadClick }) {
   const onDraw = () => {
     setDrawn(true);
     clearTimeout(glowTimer.current);
-    glowTimer.current = setTimeout(() => glowRef.current?.lap(), 1050);
+    glowTimer.current = setTimeout(() => glowRef.current?.run(true), 1050);
   };
   useEffect(() => () => clearTimeout(glowTimer.current), []);
 

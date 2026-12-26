@@ -97,8 +97,9 @@ export default function AudioVibePlayer() {
         <DesktopAudioButton isPlaying={isPlaying} onToggle={togglePlay} />
       </div>
 
-      {/* Mobile Audio Button (Screens < 640px) */}
-      <div className={`${hide ? "opacity-0 invisible" : ""} transition-[opacity,visibility] duration-200 sm:hidden fixed bottom-3 right-3 z-40`}>
+      {/* Mobile Audio Button (Screens < 640px). Placed from the top, within the smallest height the
+          screen can have (svh): iPhone Safari floats its address bar over the bottom of the page. */}
+      <div className={`${hide ? "opacity-0 invisible" : ""} transition-[opacity,visibility] duration-200 sm:hidden fixed top-[calc(100svh-52px)] right-3 z-40`}>
         <MobileAudioButton isPlaying={isPlaying} onToggle={togglePlay} />
       </div>
     </>
@@ -181,7 +182,7 @@ function MobileAudioButton({ isPlaying, onToggle }) {
       type="button"
       onClick={onToggle}
       aria-label={isPlaying ? 'Mute music' : 'Play music'}
-      className="flex items-center gap-1.5 h-[40px] px-3.5 rounded-full cursor-pointer transition-transform duration-150 ease-out backdrop-blur-md shadow-lg border border-[#BCBDB4]/60 active:scale-[0.97] bg-[#F5F5F7]/95 text-[#15151F]"
+      className="flex items-center gap-1.5 h-[40px] px-3.5 rounded-full cursor-pointer transition-transform duration-150 ease-out shadow-lg border border-[#BCBDB4]/60 active:scale-[0.97] bg-[#F5F5F7] text-[#15151F]"
     >
       <BeatMark isPlaying={isPlaying} />
       <AudioStateIcon isPlaying={isPlaying} size={13} />
