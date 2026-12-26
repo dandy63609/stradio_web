@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { X, Download, ShieldAlert } from 'lucide-react';
+import Swap from './Swap';
 
 const LINK = 'font-semibold text-[#15151F] underline underline-offset-2';
 const Dark = ({ children }) => <strong className="text-[#15151F]">{children}</strong>;
@@ -29,6 +30,24 @@ const PHONES = {
     ],
   },
 };
+
+/** Grows and shrinks with its content instead of jumping */
+function EasedHeight({ children }) {
+  const inner = useRef(null);
+  const [height, setHeight] = useState('auto');
+  useLayoutEffect(() => {
+    const measure = () => setHeight(inner.current.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(inner.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div className="overflow-clip transition-[height] duration-[220ms] ease-[var(--ease-out)] motion-reduce:transition-none" style={{ height }}>
+      <div ref={inner} className="flow-root">{children}</div>
+    </div>
+  );
+}
 
 export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
   const [shouldRender, setShouldRender] = useState(isOpen);
@@ -277,41 +296,45 @@ export default function DownloadModal({ isOpen, onClose, lenisRef, release }) {
             </a>
           ))}
         </div>
-        <p className="font-sans text-[13px] text-center text-[#171918]/75 mb-4">{guide.where}</p>
+        <EasedHeight>
+          <Swap id={phone} out={100}>
+            <p className="font-sans text-[13px] text-center text-[#171918]/75 mb-4">{guide.where}</p>
 
-        <div className="bg-white/80 rounded-2xl p-4 sm:p-5 border border-[#BCBDB4]/40 mb-5" aria-live="polite">
-          <div className="flex items-center gap-2 mb-3">
-            <ShieldAlert size={16} className="text-[#BA617B]" />
-            <h4 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[#15151F]/85">
-              {guide.title}
-            </h4>
-          </div>
+            <div className="bg-white/80 rounded-2xl p-4 sm:p-5 border border-[#BCBDB4]/40 mb-5" aria-live="polite">
+              <div className="flex items-center gap-2 mb-3">
+                <ShieldAlert size={16} className="text-[#BA617B]" />
+                <h4 className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[#15151F]/85">
+                  {guide.title}
+                </h4>
+              </div>
 
-          <ol className="space-y-3 font-sans text-[13px] leading-[1.45] text-[#171918]/85">
-            {guide.steps.map((step, index) => (
-              <li key={index} className="flex items-start gap-3">
-                <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
-                  {index + 1}
-                </span>
-                <p>{step}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
+              <ol className="space-y-3 font-sans text-[13px] leading-[1.45] text-[#171918]/85">
+                {guide.steps.map((step, index) => (
+                  <li key={index} className="flex items-start gap-3">
+                    <span className="w-5 h-5 rounded-full bg-[#BA617B]/15 text-[#BA617B] flex items-center justify-center font-bold text-[11px] shrink-0 mt-0.5">
+                      {index + 1}
+                    </span>
+                    <p>{step}</p>
+                  </li>
+                ))}
+              </ol>
+            </div>
 
-        {/* Modal Footer Note */}
-        <p className="font-sans text-[12px] text-center text-[#171918]/70">
-          {phone === 'android' ? (
-            <>
-              Works on Android 8.0 and newer. Older 32-bit phone?{' '}
-              <a href={release.apkOldPhones} className={LINK}>
-                Use this file
-              </a>
-            </>
-          ) : (
-            'Test version for iOS 15 and newer. Lasts 7 days per install.'
-          )}
-        </p>
+            {/* Modal Footer Note */}
+            <p className="font-sans text-[12px] text-center text-[#171918]/70">
+              {phone === 'android' ? (
+                <>
+                  Works on Android 8.0 and newer. Older 32-bit phone?{' '}
+                  <a href={release.apkOldPhones} className={LINK}>
+                    Use this file
+                  </a>
+                </>
+              ) : (
+                'Test version for iOS 15 and newer. Lasts 7 days per install.'
+              )}
+            </p>
+          </Swap>
+        </EasedHeight>
       </div>
     </div>
   );

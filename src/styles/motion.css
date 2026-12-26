@@ -1,0 +1,84 @@
+/* Small moving parts. Curves come from tokens.css; lib/ease.js has the same ones for JavaScript. */
+
+/* Swap.jsx: the old content fades out, then the new one comes in */
+.swap {
+  display: block;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+@starting-style {
+  .swap {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.swap[data-leaving] {
+  opacity: 0;
+  pointer-events: none;
+  transition-duration: var(--swap-out, 120ms);
+}
+
+/* RollingNumber.jsx: a window of one digit, soft at the top and bottom */
+.roll {
+  display: inline-block;
+  height: 1.5em;
+  line-height: 1.5;
+  overflow: hidden;
+  vertical-align: top;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+.roll > span {
+  display: block;
+  transition: transform 1300ms var(--ease-in-out);
+}
+
+/* Stand / Walk / Jog: one glass thumb. --pace is the colour of the chosen pace. */
+@property --pace {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #55545f;
+}
+.pace {
+  transition: --pace 280ms ease;
+  box-shadow: 0 16px 34px -18px var(--pace);
+}
+.pace-thumb {
+  transition: transform 280ms var(--ease-in-out);
+}
+.pace-glass {
+  background:
+    radial-gradient(120% 70% at 50% 118%, rgb(255 255 255 / 0.26), transparent 62%),
+    linear-gradient(rgb(255 255 255 / 0.13), transparent 42%),
+    var(--pace);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.32),
+    inset 0 1.5px 1px rgb(255 255 255 / 0.55),
+    0 0 0 1px color-mix(in srgb, var(--pace) 55%, transparent),
+    0 8px 18px -8px var(--pace);
+}
+
+/* "Play the Vibe": three bars on the song's beat. 60 s / 165 BPM = 364 ms */
+.beat > span {
+  transform: scaleY(0.4);
+  transform-origin: bottom;
+  animation: beat 364ms var(--ease-out) infinite;
+}
+.beat > span:nth-child(2) { animation-delay: -243ms; }
+.beat > span:nth-child(3) { animation-delay: -121ms; }
+.beat[data-still] > span { animation-play-state: paused; }
+@keyframes beat {
+  0% { transform: scaleY(0.35); }
+  22% { transform: scaleY(1); }
+  100% { transform: scaleY(0.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swap { transform: none; }
+  @starting-style {
+    .swap { transform: none; }
+  }
+  .roll > span,
+  .pace-thumb { transition: none; }
+  .beat > span { animation: none; }
+  .beat > span:nth-child(2) { transform: scaleY(1); }
+  .beat > span:nth-child(3) { transform: scaleY(0.65); }
+}

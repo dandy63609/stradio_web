@@ -143,6 +143,22 @@ Open file: `src/components/AudioVibePlayer.jsx`
 
 ---
 
+## 6b. The Small Animations
+
+| What | Where | Numbers you can change |
+|---|---|---|
+| Light round "Get the App" | `src/components/GlowEdge.jsx` | `LAP_MS` = time for one round, `TAIL` = colours |
+| Light that draws the mountain | `src/animations/StepMountain.jsx` | `DRAW_MS` |
+| Rolling numbers in the footer | `.roll` in `src/styles/motion.css` | `1300ms` |
+| Dial: raised marks and glow at your speed | `src/sections/YourTurn.jsx`, "The app's dial" | `3.2` = how wide the bump is, `up * 10` = how high |
+| Stand / Walk / Jog glass thumb | `PACES` in `src/sections/StepExplained.jsx` (colours), `.pace` in `motion.css` | `280ms` |
+| Bars in the music button | `.beat` in `motion.css` | `364ms` = one beat at 165 BPM. Change it with the song |
+| Android / iPhone guide | `EasedHeight` in `src/components/DownloadModal.jsx`, `.swap` in `motion.css` | `220ms`, `200ms` |
+
+Visitors who turn on "reduce motion" on their device only get the fades and colours.
+
+---
+
 ## 7. How to Test Your Changes Live
 
 In your terminal, inside the `stradio_web` folder:

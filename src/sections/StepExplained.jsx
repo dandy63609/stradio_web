@@ -11,9 +11,9 @@ const LANES = [
   { name: "Music", text: "From 130 steps a minute the band joins in. Stay under 120 for three seconds and it leaves.", height: [58, 104] },
 ];
 const PACES = [
-  { label: "Stand", spm: 0 },
-  { label: "Walk", spm: 108 },
-  { label: "Jog", spm: 162 },
+  { label: "Stand", spm: 0, colour: "#55545F" },
+  { label: "Walk", spm: 108, colour: "#C8422A" },
+  { label: "Jog", spm: 162, colour: "#5B45A8" },
 ];
 const INK = "#15151F";
 const CORAL = "#E8583F";
@@ -55,11 +55,17 @@ export default function StepExplained() {
   const [sound, setSound] = useState(false);
   const [music, setMusic] = useState(false);
   const paceRef = useRef(1);
+  const glassRef = useRef(null);
   const soundRef = useRef(false);
 
   const choose = (i) => {
+    if (i === paceRef.current) return;
     paceRef.current = i;
     setPace(i);
+    // The glass stretches a little on its way
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      glassRef.current.animate([{ transform: "scale(1)" }, { transform: "scale(1.09, .94)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-in-out" });
+    }
   };
   const toggleSound = () => {
     const on = !sound;
@@ -287,26 +293,39 @@ export default function StepExplained() {
         </p>
 
         <div className="mt-8 lg:mt-12 flex flex-wrap items-center gap-x-4 sm:gap-x-6 gap-y-4">
-          <div role="group" aria-label="Pace" className="inline-flex p-1 rounded-full bg-[#15151F]/7">
-            {PACES.map((p, i) => (
-              <button
-                key={p.label}
-                type="button"
-                aria-pressed={pace === i}
-                onClick={() => choose(i)}
-                className={`h-[44px] px-5 sm:px-6 rounded-full text-[15px] font-semibold cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B45A8] ${
-                  pace === i ? "bg-[#15151F] text-[#F5F5F7]" : "text-[#15151F]/75 hover:text-[#15151F]"
-                }`}
-              >
-                {p.label}
-              </button>
-            ))}
+          {/* All three are equally wide, so the thumb only has to move by its own width */}
+          <div role="group" aria-label="Pace" className="pace relative p-1 rounded-full bg-[#15151F]/7" style={{ "--pace": PACES[pace].colour }}>
+            <div className="relative grid grid-cols-3">
+              {PACES.map((p, i) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  aria-pressed={pace === i}
+                  onClick={() => choose(i)}
+                  className="h-[44px] px-6 rounded-full text-[15px] font-semibold cursor-pointer text-[#15151F]/75 hover:text-[#15151F] transition-[transform,color] duration-160 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5B45A8]"
+                >
+                  {p.label}
+                </button>
+              ))}
+              {/* The thumb shows the same words in white, standing still while it slides over them */}
+              <span aria-hidden="true" className="pace-thumb pointer-events-none absolute inset-y-0 left-0 w-1/3" style={{ transform: `translateX(${pace * 100}%)` }}>
+                <span ref={glassRef} className="pace-glass absolute -inset-[3px] rounded-full overflow-hidden">
+                  <span className="absolute inset-y-[3px] inset-x-[3px]">
+                    <span className="pace-thumb absolute inset-y-0 left-0 w-[300%] grid grid-cols-3 text-white text-[15px] font-semibold" style={{ transform: `translateX(${(-pace * 100) / 3}%)` }}>
+                      {PACES.map((p) => (
+                        <span key={p.label} className="grid place-items-center">{p.label}</span>
+                      ))}
+                    </span>
+                  </span>
+                </span>
+              </span>
+            </div>
           </div>
           <button
             type="button"
             aria-pressed={sound}
             onClick={toggleSound}
-            className="h-[52px] px-4 sm:px-5 rounded-full border border-[#15151F]/25 aria-pressed:bg-[#5B45A8] aria-pressed:border-[#5B45A8] aria-pressed:text-white inline-flex items-center gap-2.5 text-[15px] font-semibold cursor-pointer hover:border-[#15151F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B45A8]"
+            className="h-[52px] px-4 sm:px-5 rounded-full border border-[#15151F]/25 aria-pressed:bg-[#5B45A8] aria-pressed:border-[#5B45A8] aria-pressed:text-white inline-flex items-center gap-2.5 text-[15px] font-semibold cursor-pointer transition-[transform,background-color,border-color,color] duration-160 ease-out active:scale-[0.97] hover:border-[#15151F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B45A8]"
           >
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
             Sound

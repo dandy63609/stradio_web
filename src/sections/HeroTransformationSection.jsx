@@ -6,6 +6,7 @@ import LegEnergy from "../animations/LegEnergy";
 import LegGrooves from "../animations/LegGrooves";
 import { bottomSpace, fitMobileHero, measureWords, placeAroundLegs } from "../animations/mobileHeroLayout";
 import NotBackedByYC from "../components/NotBackedByYC";
+import GlowEdge from "../components/GlowEdge";
 import RunDemo from "./RunDemo";
 import { clamp, rangeProgress } from "../hooks/useScrollProgress";
 
@@ -109,6 +110,9 @@ export default function HeroTransformationSection({ onDownloadClick }) {
   const energyRef = useRef(null);
   const demoRef = useRef(null);
   const applyRef = useRef(null);
+  const desktopGlowRef = useRef(null);
+  const mobileGlowRef = useRef(null);
+  const glowedRef = useRef(false);
   const reducedMotionRef = useRef(
     typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -163,6 +167,12 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       const tB = rangeProgress(p, 0.55, 0.76, false);
       const tC = rangeProgress(p, 0.6, 0.8, false);
       const isSettled = p >= 0.8;
+      if (isSettled && q === 0 && !glowedRef.current) {
+        // The button has just arrived: one round of light. The hidden one of the two does nothing.
+        glowedRef.current = true;
+        desktopGlowRef.current?.lap();
+        mobileGlowRef.current?.lap();
+      }
       const leaving = 1 - clamp(q / 0.35); // the first page makes room for the phone
 
       demoRef.current?.draw(q, clamp((travel - BRIDGE_START - BRIDGE_LENGTH) / DEMO_LENGTH) * 3);
@@ -295,6 +305,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
           viewRef={desktopViewRef}
           groupARef={desktopGroupARef}
           groupBRef={desktopGroupBRef}
+          glowRef={desktopGlowRef}
           textRef={desktopTextRef}
           initialUiProgress={initialUiProgress}
           initialIsSettled={isInitialSettled}
@@ -314,6 +325,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
           layout={mobileLayout}
           groupBRef={mobileGroupBRef}
           groupCRef={mobileGroupCRef}
+          glowRef={mobileGlowRef}
           initialUiProgress={initialUiProgress}
           initialIsSettled={isInitialSettled}
           onDownloadClick={onDownloadClick}
@@ -365,6 +377,7 @@ function DesktopSettledView({
   viewRef,
   groupARef,
   groupBRef,
+  glowRef,
   textRef,
   initialUiProgress,
   initialIsSettled,
@@ -420,7 +433,7 @@ function DesktopSettledView({
             <button
               type="button"
               onClick={() => onDownloadClick("hero_desktop_cta")}
-              className="group mt-6 h-[52px] px-7 inline-flex items-center gap-3 rounded-full bg-[#15151F] text-[#F5F5F7] font-semibold text-[16px] shadow-md cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8652A4]"
+              className="group relative mt-6 h-[52px] px-7 inline-flex items-center gap-3 rounded-full bg-[#15151F] text-[#F5F5F7] font-semibold text-[16px] shadow-md cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8652A4]"
             >
               Get the App
               <img
@@ -428,6 +441,7 @@ function DesktopSettledView({
                 alt=""
                 className="w-4 h-3.5 object-contain transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-1"
               />
+              <GlowEdge ref={glowRef} />
             </button>
           </div>
         </div>
@@ -484,6 +498,7 @@ function MobileSettledView({
   layout,
   groupBRef,
   groupCRef,
+  glowRef,
   initialUiProgress,
   initialIsSettled,
   onDownloadClick,
@@ -526,7 +541,7 @@ function MobileSettledView({
           <button
             type="button"
             onClick={() => onDownloadClick("hero_mobile_cta")}
-            className="w-full max-w-[460px] bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
+            className="relative w-full max-w-[460px] bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
           >
             <span className="bg-[#0b0c0c] text-white h-[54px] px-6 rounded-[40px] flex items-center justify-center gap-2.5 font-sans font-semibold text-[17px]">
               Get the App
@@ -536,6 +551,7 @@ function MobileSettledView({
                 className="w-3.5 h-3 object-contain"
               />
             </span>
+            <GlowEdge ref={glowRef} />
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { closePack, openPack, playKick, setTrack, warmKick } from "../lib/packAu
 import { askForMotion, listenForSteps, motionIsAllowed } from "../lib/phoneSteps";
 import { getNight, setNight } from "../lib/night";
 import { addStep } from "../lib/visitorRun";
+import Swap from "../components/Swap";
 
 const FULL = 200;     // steps a minute for one full turn of the dial
 const MARKS = 100;
@@ -12,6 +13,9 @@ const CORAL = [255, 118, 95];
 const VIOLET = [169, 149, 219];
 const INK = [21, 21, 31];
 const LIGHT = [245, 245, 247];
+// The number stands on white, so its coral and violet are deeper
+const DEEP_CORAL = [224, 78, 54];
+const DEEP_VIOLET = [91, 69, 168];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
@@ -191,23 +195,39 @@ export default function YourTurn() {
         ctx.restore();
       }
 
-      // The app's dial: marks light up as you speed up
+      // The app's dial: marks light up as you speed up, and rise around your speed
       const gate = JOG_ENTRY_SPM / FULL;
       const lit = shown / FULL;
+      const tone = mix(CORAL, VIOLET, clamp((shown - 90) / 60));
+      const here = clamp((shown - 20) / 40);
+      if (here > 0) {
+        const a = lit * Math.PI * 2 - Math.PI / 2;
+        const hx = x + Math.cos(a) * (r - 8);
+        const hy = y + Math.sin(a) * (r - 8);
+        const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 34);
+        glow.addColorStop(0, rgba(tone, 0.5 * here));
+        glow.addColorStop(1, rgba(tone, 0));
+        ctx.fillStyle = glow;
+        ctx.fillRect(hx - 34, hy - 34, 68, 68);
+      }
       for (let i = 0; i < MARKS; i++) {
         const f = i / MARKS;
         const a = f * Math.PI * 2 - Math.PI / 2;
         const isGate = Math.abs(f - gate) < 0.5 / MARKS;
         const on = lit > 0 && f <= lit;
-        const long = isGate ? 22 : i % 10 === 0 ? 13 : 8;
+        let away = Math.abs(i - lit * MARKS);
+        away = Math.min(away, MARKS - away);
+        const near = here * Math.exp(-((away / 3.2) ** 2));
+        const up = calm ? 0 : near;
+        const long = (isGate ? 22 : i % 10 === 0 ? 13 : 8) + up * (isGate ? 2 : 10);
         ctx.strokeStyle = isGate
           ? rgba(mix(CORAL, LIGHT, level * 0.4), 1)
           : on
           ? rgba(f > gate ? VIOLET : CORAL, 1)
-          : rgba(line, i % 10 === 0 ? 0.5 : 0.22);
-        ctx.lineWidth = isGate ? 3 : on ? 2.4 : 1.3;
+          : rgba(mix(line, tone, near), (i % 10 === 0 ? 0.5 : 0.22) + near * 0.5);
+        ctx.lineWidth = isGate ? 3 : (on ? 2.4 : 1.3) + up * 0.8;
         ctx.lineCap = "round";
-        const outer = r - 6 + (isGate ? 6 : 0);
+        const outer = r - 6 + (isGate ? 6 : up * 5);
         ctx.beginPath();
         ctx.moveTo(x + Math.cos(a) * outer, y + Math.sin(a) * outer);
         ctx.lineTo(x + Math.cos(a) * (outer - long), y + Math.sin(a) * (outer - long));
@@ -243,6 +263,10 @@ export default function YourTurn() {
         written = text;
         countRef.current.textContent = text;
       }
+      countRef.current.style.color = rgba(
+        shown < 90 ? mix(INK, DEEP_CORAL, clamp((shown - 40) / 20)) : mix(DEEP_CORAL, DEEP_VIOLET, clamp((shown - 90) / 60)),
+        1
+      );
       const next = playing ? "band" : everPlayed ? "gone" : steps.length > 5 && spm > 0 ? "slow" : armed ? "more" : "start";
       if (next !== said) {
         said = next;
@@ -304,6 +328,7 @@ export default function YourTurn() {
     };
   }, []);
 
+  const asking = askMotion && (say === "more" || say === "gone");
   return (
     <section
       ref={sectionRef}
@@ -346,20 +371,22 @@ export default function YourTurn() {
       </div>
 
       <p aria-live="polite" className="relative min-h-[52px] flex items-center text-center text-[19px] font-semibold tracking-[-0.02em]">
-        {askMotion && (say === "more" || say === "gone") ? (
-          <button
-            type="button"
-            onClick={async () => {
-              setAskMotion(false);
-              if (await askForMotion()) hearSteps();
-            }}
-            className="h-[48px] px-6 rounded-full border border-current/30 cursor-pointer"
-          >
-            Use my real steps
-          </button>
-        ) : (
-          SAY[say]
-        )}
+        <Swap as="span" id={asking ? "ask" : say}>
+          {asking ? (
+            <button
+              type="button"
+              onClick={async () => {
+                setAskMotion(false);
+                if (await askForMotion()) hearSteps();
+              }}
+              className="h-[48px] px-6 rounded-full border border-current/30 cursor-pointer"
+            >
+              Use my real steps
+            </button>
+          ) : (
+            SAY[say]
+          )}
+        </Swap>
       </p>
     </section>
   );

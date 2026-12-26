@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from "react";
 import StepMountain from "../animations/StepMountain";
 import { setNight } from "../lib/night";
 import { visitorRun } from "../lib/visitorRun";
+import GlowEdge from "../components/GlowEdge";
+import RollingNumber from "../components/RollingNumber";
 
 const CREDITS = [
   { role: "Music", name: "Dhani", href: "https://www.instagram.com/ddhann.wav/" },
@@ -18,6 +20,17 @@ export default function ClosingFooter({ onDownloadClick }) {
   const footerRef = useRef(null);
   const riseRef = useRef(0);
   const [run, setRun] = useState(null);
+  const [drawn, setDrawn] = useState(false);
+  const glowRef = useRef(null);
+  const glowTimer = useRef(null);
+
+  // The light draws the mountain, the numbers roll with it, then it goes round the button
+  const onDraw = () => {
+    setDrawn(true);
+    clearTimeout(glowTimer.current);
+    glowTimer.current = setTimeout(() => glowRef.current?.lap(), 1050);
+  };
+  useEffect(() => () => clearTimeout(glowTimer.current), []);
 
   useEffect(() => {
     const footer = footerRef.current;
@@ -55,13 +68,13 @@ export default function ClosingFooter({ onDownloadClick }) {
       style={{ opacity: "var(--night, 0)" }}
     >
       <div className="relative flex-1 min-h-0 touch-pan-y">
-        <StepMountain riseRef={riseRef} className="absolute inset-0 w-full h-full" />
+        <StepMountain riseRef={riseRef} onDraw={onDraw} className="absolute inset-0 w-full h-full" />
       </div>
 
       <div className="relative w-full max-w-[1240px] mx-auto px-5 sm:px-10 pb-6 lg:pb-10">
         {run && (
-          <p className="mb-3 text-[16px] font-medium text-[#FF8E6E] tabular-nums">
-            Your {run.steps} steps, up to {run.best} a minute.
+          <p className={`mb-3 text-[16px] font-medium text-[#FF8E6E] transition-opacity duration-300 ${drawn ? "" : "opacity-0"}`}>
+            Your <RollingNumber value={run.steps} play={drawn} /> steps, up to <RollingNumber value={run.best} play={drawn} /> a minute.
           </p>
         )}
         <div className="lg:flex lg:items-end lg:justify-between lg:gap-10">
@@ -74,9 +87,10 @@ export default function ClosingFooter({ onDownloadClick }) {
           <button
             type="button"
             onClick={() => onDownloadClick("footer_cta")}
-            className="mt-6 lg:mt-0 w-full sm:w-auto shrink-0 h-[58px] px-10 rounded-full bg-white text-[#15151F] font-semibold text-[17px] cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#FF8E6E]"
+            className="relative mt-6 lg:mt-0 w-full sm:w-auto shrink-0 h-[58px] px-10 rounded-full bg-white text-[#15151F] font-semibold text-[17px] cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#FF8E6E]"
           >
             Get the App
+            <GlowEdge ref={glowRef} inset={-3} />
           </button>
         </div>
         <p className="mt-4 lg:mt-8 flex flex-wrap items-center gap-x-4 text-[14px] text-white/65">

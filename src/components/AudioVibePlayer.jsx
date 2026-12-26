@@ -129,6 +129,36 @@ function AudioStateIcon({ isPlaying, size }) {
   );
 }
 
+/** A dot. While the song plays: three bars on its beat (.beat in motion.css) */
+function BeatMark({ isPlaying }) {
+  return (
+    <span aria-hidden="true" className="relative grid place-items-center w-[10px] h-[10px] shrink-0">
+      <span className={`w-2 h-2 rounded-full bg-[#BCBDB4] transition-[transform,opacity] duration-150 ease-out ${isPlaying ? 'opacity-0 scale-50' : ''}`} />
+      <span
+        data-still={isPlaying ? undefined : ''}
+        className={`beat absolute inset-0 flex justify-between transition-opacity duration-150 ease-out ${isPlaying ? '' : 'opacity-0'}`}
+      >
+        {[0, 1, 2].map((i) => (
+          <span key={i} className="w-[2.5px] h-full rounded-full bg-[#BA617B]" />
+        ))}
+      </span>
+    </span>
+  );
+}
+
+/** Both texts take the same place, so the button keeps its width */
+function Label({ isPlaying, on, off, offClass = '' }) {
+  return (
+    <span className="grid text-center">
+      {[[on, isPlaying, ''], [off, !isPlaying, offClass]].map(([text, shown, more]) => (
+        <span key={text} aria-hidden={!shown} className={`[grid-area:1/1] transition-opacity duration-150 ease-out ${more} ${shown ? '' : 'opacity-0'}`}>
+          {text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function DesktopAudioButton({ isPlaying, onToggle }) {
   return (
     <button
@@ -136,13 +166,9 @@ function DesktopAudioButton({ isPlaying, onToggle }) {
       onClick={onToggle}
       className="group flex items-center gap-2 h-[40px] px-4 rounded-full cursor-pointer transition-[transform,background-color] duration-150 ease-out backdrop-blur-md shadow-md border border-[#BCBDB4]/50 select-none active:scale-[0.97] bg-[#F5F5F7]/90 text-[#15151F] hover:bg-white"
     >
-      <span
-        className={`w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full transition-[transform,background-color] duration-150 ease-out ${
-          isPlaying ? 'bg-[#BA617B] scale-110' : 'bg-[#BCBDB4]'
-        }`}
-      />
+      <BeatMark isPlaying={isPlaying} />
       <span className="font-sans font-semibold text-[12px] tracking-[0.02em] leading-none text-[#15151F]">
-        {isPlaying ? 'STRADIO Vibe · 165 BPM' : 'Play the Vibe · 165 BPM'}
+        <Label isPlaying={isPlaying} on="STRADIO Vibe · 165 BPM" off="Play the Vibe · 165 BPM" />
       </span>
       <AudioStateIcon isPlaying={isPlaying} size={12} />
     </button>
@@ -157,14 +183,10 @@ function MobileAudioButton({ isPlaying, onToggle }) {
       aria-label={isPlaying ? 'Mute music' : 'Play music'}
       className="flex items-center gap-1.5 h-[40px] px-3.5 rounded-full cursor-pointer transition-transform duration-150 ease-out backdrop-blur-md shadow-lg border border-[#BCBDB4]/60 active:scale-[0.97] bg-[#F5F5F7]/95 text-[#15151F]"
     >
-      <span
-        className={`w-1.5 h-1.5 rounded-full transition-[transform,background-color] duration-150 ease-out ${
-          isPlaying ? 'bg-[#BA617B] scale-110' : 'bg-[#BCBDB4]'
-        }`}
-      />
+      <BeatMark isPlaying={isPlaying} />
       <AudioStateIcon isPlaying={isPlaying} size={13} />
       <span className="font-sans font-semibold text-[11px] tracking-wide text-[#15151F]">
-        {isPlaying ? '165 BPM' : 'VIBE'}
+        <Label isPlaying={isPlaying} on="165 BPM" off="VIBE" offClass="tracking-[0.3em] -mr-[0.3em]" />
       </span>
     </button>
   );
