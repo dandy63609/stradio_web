@@ -6,7 +6,7 @@ import LegEnergy from "../animations/LegEnergy";
 import LegGrooves from "../animations/LegGrooves";
 import { bottomSpace, fitMobileHero, measureWords, placeAroundLegs } from "../animations/mobileHeroLayout";
 import NotBackedByYC from "../components/NotBackedByYC";
-import GlowEdge from "../components/GlowEdge";
+import BeamPill from "../components/BeamPill";
 import RunDemo from "./RunDemo";
 import { clamp, rangeProgress } from "../hooks/useScrollProgress";
 
@@ -106,12 +106,13 @@ export default function HeroTransformationSection({ onDownloadClick }) {
   const scrubberRef = useRef(null);
   const desktopTextRef = useRef(null);
   const mobileWordsRef = useRef(null);
+  const groovesRef = useRef(null);
   const runnerRef = useRef(null);
   const energyRef = useRef(null);
   const demoRef = useRef(null);
   const applyRef = useRef(null);
-  const desktopGlowRef = useRef(null);
-  const mobileGlowRef = useRef(null);
+  const desktopBeamRef = useRef(null);
+  const mobileBeamRef = useRef(null);
   const reducedMotionRef = useRef(
     typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -167,9 +168,9 @@ export default function HeroTransformationSection({ onDownloadClick }) {
       const tC = rangeProgress(p, 0.6, 0.8, false);
       const isSettled = p >= 0.8;
       const leaving = 1 - clamp(q / 0.35); // the first page makes room for the phone
-      // The light runs round the button for as long as the button is there
-      desktopGlowRef.current?.run(isSettled && leaving > 0);
-      mobileGlowRef.current?.run(isSettled && leaving > 0);
+      // The lights turn for as long as the button is there
+      desktopBeamRef.current?.run(isSettled && leaving > 0);
+      mobileBeamRef.current?.run(isSettled && leaving > 0);
 
       demoRef.current?.draw(q, clamp((travel - BRIDGE_START - BRIDGE_LENGTH) / DEMO_LENGTH) * 3);
       if (q <= 0.03) scrubberRef.current?.draw(frameP, rEase); // after that he runs by himself
@@ -214,6 +215,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
         const words = rangeProgress(p, 0.62, 0.84, false) * leaving;
         mobileWordsRef.current.style.visibility = words > 0 ? "visible" : "hidden";
         applyGroupStyle(mobileWordsRef.current, words, 14, reduce);
+        groovesRef.current?.run(words > 0);
       }
       applyGroupStyle(mobileGroupBRef.current, tC * leaving, 18, reduce);
       applyGroupStyle(mobileGroupCRef.current, tC * leaving, 0, reduce);
@@ -301,7 +303,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
           viewRef={desktopViewRef}
           groupARef={desktopGroupARef}
           groupBRef={desktopGroupBRef}
-          glowRef={desktopGlowRef}
+          beamRef={desktopBeamRef}
           textRef={desktopTextRef}
           initialUiProgress={initialUiProgress}
           initialIsSettled={isInitialSettled}
@@ -311,6 +313,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
         {/* LAST FRAME: MOBILE WORDS (behind the runner) */}
         <MobileWords
           wordsRef={mobileWordsRef}
+          groovesRef={groovesRef}
           layout={mobileLayout}
           initialIsSettled={isInitialSettled}
         />
@@ -321,7 +324,7 @@ export default function HeroTransformationSection({ onDownloadClick }) {
           layout={mobileLayout}
           groupBRef={mobileGroupBRef}
           groupCRef={mobileGroupCRef}
-          glowRef={mobileGlowRef}
+          beamRef={mobileBeamRef}
           initialUiProgress={initialUiProgress}
           initialIsSettled={isInitialSettled}
           onDownloadClick={onDownloadClick}
@@ -373,7 +376,7 @@ function DesktopSettledView({
   viewRef,
   groupARef,
   groupBRef,
-  glowRef,
+  beamRef,
   textRef,
   initialUiProgress,
   initialIsSettled,
@@ -429,15 +432,15 @@ function DesktopSettledView({
             <button
               type="button"
               onClick={() => onDownloadClick("hero_desktop_cta")}
-              className="group relative mt-6 h-[52px] px-7 inline-flex items-center gap-3 rounded-full bg-[#15151F] text-[#F5F5F7] font-semibold text-[16px] shadow-md cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8652A4]"
+              className="group relative isolate mt-6 h-[54px] w-[216px] inline-flex items-center justify-center gap-3 rounded-full text-white font-semibold text-[16px] shadow-md cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#8652A4]"
             >
+              <BeamPill ref={beamRef} height={54} />
               Get the App
               <img
                 src="/assets/images/figma/figma_arrow.svg"
                 alt=""
                 className="w-4 h-3.5 object-contain transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-1"
               />
-              <GlowEdge ref={glowRef} />
             </button>
           </div>
         </div>
@@ -450,7 +453,7 @@ function DesktopSettledView({
  * Mobile words that fill the runner's outline (Screens < 1024px).
  * Sizes and places come from mobileHeroLayout.js.
  */
-function MobileWords({ wordsRef, layout, initialIsSettled }) {
+function MobileWords({ wordsRef, groovesRef, layout, initialIsSettled }) {
   return (
     <div
       ref={wordsRef}
@@ -477,7 +480,7 @@ function MobileWords({ wordsRef, layout, initialIsSettled }) {
 
           {/* The sentence and the lines follow the outline of his legs */}
           <p className="sr-only">Movement becomes music.</p>
-          <LegGrooves layout={layout} />
+          <LegGrooves ref={groovesRef} layout={layout} />
         </>
       )}
     </div>
@@ -494,7 +497,7 @@ function MobileSettledView({
   layout,
   groupBRef,
   groupCRef,
-  glowRef,
+  beamRef,
   initialUiProgress,
   initialIsSettled,
   onDownloadClick,
@@ -537,17 +540,15 @@ function MobileSettledView({
           <button
             type="button"
             onClick={() => onDownloadClick("hero_mobile_cta")}
-            className="relative w-full max-w-[460px] bg-gradient-to-r from-[#59417e] via-[#26232e] to-[#db806d] p-[2px] rounded-[40px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
+            className="relative isolate w-full max-w-[460px] h-[58px] px-6 rounded-full flex items-center justify-center gap-2.5 text-white font-sans font-semibold text-[17px] active:scale-[0.97] transition-transform duration-150 ease-out cursor-pointer shadow-md pointer-events-auto"
           >
-            <span className="bg-[#0b0c0c] text-white h-[54px] px-6 rounded-[40px] flex items-center justify-center gap-2.5 font-sans font-semibold text-[17px]">
-              Get the App
-              <img
-                src="/assets/images/figma/figma_arrow.svg"
-                alt=""
-                className="w-3.5 h-3 object-contain"
-              />
-            </span>
-            <GlowEdge ref={glowRef} />
+            <BeamPill ref={beamRef} height={58} />
+            Get the App
+            <img
+              src="/assets/images/figma/figma_arrow.svg"
+              alt=""
+              className="w-3.5 h-3 object-contain"
+            />
           </button>
         </div>
       </div>

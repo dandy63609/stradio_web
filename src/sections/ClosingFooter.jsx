@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import StepMountain from "../animations/StepMountain";
 import { setNight } from "../lib/night";
 import { visitorRun } from "../lib/visitorRun";
-import GlowEdge from "../components/GlowEdge";
+import BeamPill from "../components/BeamPill";
 import RollingNumber from "../components/RollingNumber";
 
 const CREDITS = [
@@ -21,16 +21,16 @@ export default function ClosingFooter({ onDownloadClick }) {
   const riseRef = useRef(0);
   const [run, setRun] = useState(null);
   const [drawn, setDrawn] = useState(false);
-  const glowRef = useRef(null);
-  const glowTimer = useRef(null);
+  const beamRef = useRef(null);
+  const beamTimer = useRef(null);
 
-  // The light draws the mountain, the numbers roll with it, then it goes round the button
+  // The light draws the mountain, the numbers roll with it, then the lights of the button wake up
   const onDraw = () => {
     setDrawn(true);
-    clearTimeout(glowTimer.current);
-    glowTimer.current = setTimeout(() => glowRef.current?.run(true), 1050);
+    clearTimeout(beamTimer.current);
+    beamTimer.current = setTimeout(() => beamRef.current?.run(true), 1050);
   };
-  useEffect(() => () => clearTimeout(glowTimer.current), []);
+  useEffect(() => () => clearTimeout(beamTimer.current), []);
 
   useEffect(() => {
     const footer = footerRef.current;
@@ -87,10 +87,10 @@ export default function ClosingFooter({ onDownloadClick }) {
           <button
             type="button"
             onClick={() => onDownloadClick("footer_cta")}
-            className="relative mt-6 lg:mt-0 w-full sm:w-auto shrink-0 h-[58px] px-10 rounded-full bg-white text-[#15151F] font-semibold text-[17px] cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#FF8E6E]"
+            className="relative isolate mt-6 lg:mt-0 w-full sm:w-[210px] shrink-0 h-[58px] rounded-full text-white font-semibold text-[17px] cursor-pointer transition-transform duration-150 ease-out hover:scale-[1.03] active:scale-[0.97] focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-[#FF8E6E]"
           >
+            <BeamPill ref={beamRef} height={58} onDark />
             Get the App
-            <GlowEdge ref={glowRef} inset={-3} />
           </button>
         </div>
         <p className="mt-4 lg:mt-8 flex flex-wrap items-center gap-x-4 text-[14px] text-white/65">

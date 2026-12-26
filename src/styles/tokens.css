@@ -46,21 +46,7 @@
   animation: floatIndicator 2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-/* The lines around his legs: a soft beat that travels outwards */
-.leg-groove {
-  animation: legGroove 2.6s ease-in-out infinite;
-}
-
-@keyframes legGroove {
-  0%, 60%, 100% { stroke-opacity: 0.62; }
-  25% { stroke-opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .leg-groove {
-    animation: none;
-  }
-
   .animate-float-indicator {
     animation: none;
     opacity: 0.75;

@@ -71,6 +71,98 @@
   100% { transform: scaleY(0.35); }
 }
 
+/* BeamPill.jsx: "Get the App". Midnight pill, and lights in the brand's coral and violet */
+.beam {
+  --core: #ffb8a4;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.beam-on-dark {
+  --core: #fff3ec;
+}
+/* The edge where the lights are not */
+.beam::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: #2b2b3a;
+}
+/* The halo is not a blur: the lights are seen through a soft pill shape, made in BeamPill.jsx */
+.beam-halo {
+  position: absolute;
+  inset: calc(var(--glow) * -1);
+  overflow: hidden;
+  mask-size: 100% 100%;
+  opacity: 0;
+  transition: opacity 500ms var(--ease-out);
+}
+.beam[data-awake] > .beam-halo {
+  opacity: 1;
+}
+.beam-lights {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% + 40px);
+  aspect-ratio: 1;
+  margin: calc(-50% - 20px) 0 0 calc(-50% - 20px);
+  /* Twice the same light, opposite each other: violet tail, coral, a bright head */
+  background: repeating-conic-gradient(
+    from 20deg,
+    transparent 0deg,
+    rgb(75 61 142 / 0.55) 26deg,
+    #8f7be0 58deg,
+    #ff765f 84deg,
+    var(--core) 100deg,
+    rgb(255 118 95 / 0.5) 110deg,
+    transparent 126deg,
+    transparent 180deg
+  );
+  animation: beam 4s linear infinite paused;
+}
+.beam[data-turning] .beam-lights {
+  animation-play-state: running;
+}
+@keyframes beam {
+  to { transform: rotate(1turn); }
+}
+.beam-face {
+  position: absolute;
+  inset: 1.25px;
+  border-radius: 999px;
+  background:
+    radial-gradient(70% 90% at 50% 118%, rgb(75 61 142 / 0.55), transparent),
+    linear-gradient(#22222e, #15151f);
+}
+.beam-pool {
+  z-index: -1;
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: calc(var(--h) * -0.62);
+  height: calc(var(--h) * 0.95);
+  background: radial-gradient(closest-side, rgb(120 84 196 / 0.3), rgb(120 84 196 / 0.1) 55%, transparent);
+}
+.beam-on-dark > .beam-pool {
+  background: radial-gradient(closest-side, rgb(108 84 200 / 0.6), rgb(108 84 200 / 0.2) 55%, transparent);
+}
+
+/* LegGrooves.jsx: a soft beat that travels outwards through the lines, in three groups */
+.leg-groove {
+  opacity: 0.62;
+  animation: leg-groove 2.6s ease-in-out infinite paused;
+}
+[data-moving] > .leg-groove {
+  animation-play-state: running;
+}
+@keyframes leg-groove {
+  0%, 60%, 100% { opacity: 0.62; }
+  25% { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .swap { transform: none; }
   @starting-style {
@@ -78,6 +170,9 @@
   }
   .roll > span,
   .pace-thumb { transition: none; }
+  .leg-groove,
+  .beam-lights { animation: none; }
+  .leg-groove { opacity: 1; }
   .beat > span { animation: none; }
   .beat > span:nth-child(2) { transform: scaleY(1); }
   .beat > span:nth-child(3) { transform: scaleY(0.65); }
