@@ -8,7 +8,10 @@ const release = (version, endings) => ({
   assets: endings.map((ending) => ({ browser_download_url: `${FILES}${version}/stradio-${version}-${ending}` })),
 });
 
-async function openDownload(page, answer) {
+async function openDownload(page, answer, siteAnswer) {
+  await page.route('**/api/release', (route) =>
+    siteAnswer ? route.fulfill({ json: siteAnswer }) : route.fulfill({ status: 502, json: {} }),
+  );
   await page.route(LATEST, (route) => (answer ? route.fulfill({ json: answer }) : route.abort()));
   const downloads = [];
   await page.route(`${FILES}**`, (route) => {
@@ -23,6 +26,19 @@ async function openDownload(page, answer) {
 }
 
 test.describe('The download window offers the newest release', () => {
+  test('Also when GitHub does not answer the visitor', async ({ page }) => {
+    const file = (ending) => `${FILES}v9.9.9/stradio-v9.9.9-${ending}`;
+    const { dialog, button } = await openDownload(page, null, {
+      version: 'v9.9.9',
+      apk: file('arm64-v8a.apk'),
+      apkOldPhones: file('armeabi-v7a.apk'),
+      iphone: null,
+    });
+    await expect(dialog).toContainText('v9.9.9');
+    await expect(button).toHaveAttribute('href', file('arm64-v8a.apk'));
+    await expect(dialog.getByRole('link', { name: 'Download for iPhone' })).toHaveAttribute('href', /v0\.[\d.]+-ios-unsigned\.ipa$/);
+  });
+
   test('Android and iPhone files of a new release', async ({ page }) => {
     const { dialog, button } = await openDownload(
       page,
